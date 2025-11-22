@@ -193,7 +193,7 @@ PalmExitGarage/
 │   ├── seed_comprehensive_vehicles.js  # Vehicle database seeder
 │   ├── seed_autozone_parts.js      # Parts catalog seeder
 │   └── package.json               # Backend dependencies
-├── docker-compose.yml             # 🐳 Database container config
+├── docker-compose.yml             # Database container config
 ├── LICENSE                        # MIT License
 ├── README.md                      # This file
 └── .gitignore                     # Git ignore rules
@@ -302,4 +302,4 @@ You are free to use, modify, and distribute this project, but **please give prop
 
 Ready to streamline your auto repair business? Get started with the portable installer.
 
-© 2025 PalmExitGarage - Professional Auto Repair Shop Management System
+Copyright 2025 PalmExitGarage - Professional Auto Repair Shop Management System
