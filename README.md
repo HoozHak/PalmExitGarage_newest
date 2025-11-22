@@ -13,6 +13,9 @@
 - Automated installer handles Node.js, Docker, and all dependencies
 - Automatic inventory management with intelligent deduction system
 - Automatic customer email notifications
+- Professional business reporting and analytics
+- Database backup and restore functionality
+- Vehicle mileage tracking with automatic updates
 - Modern React-based web interface
 
 ---
@@ -81,8 +84,10 @@ cd ../frontend && npm run dev
 ### Work Orders & Estimates
 - Professional work order creation with parts and labor
 - Status workflow: `Estimate → Approved → Started → Complete`
+- **Enforced workflow validation**: Cannot skip "Approved" status (prevents inventory tracking errors)
 - Automatic inventory deduction when estimates are approved
 - Double-deduction prevention with database tracking
+- **Vehicle mileage tracking**: Automatically updates vehicle records with current mileage
 - Digital signature capture (drawn or typed)
 - Automatic tax calculations and professional receipts
 - Print and email functionality
@@ -109,13 +114,24 @@ cd ../frontend && npm run dev
 - Real-time inventory updates and stock management
 - Negative inventory prevention (minimum quantity: 0)
 
-### Database Management
+### Business Reports & Analytics
+- **Comprehensive reporting system**: Parts profit, labor revenue, and California tax reporting
+- **Date range filtering**: Generate reports for any custom period
+- **Multi-format output**: Preview, print, or email reports directly from the application
+- **Professional formatting**: Business-ready HTML reports with detailed breakdowns
+- **Parts profit analysis**: Track revenue, costs, and profit margins by part
+- **Labor analysis**: Monitor hours worked and revenue by service type
+- **Tax compliance**: California tax collection summaries for state reporting
+
+### Database Management & Backup
 - Professional database administration with secure deletion controls
+- **Database backup system**: Export selected tables to timestamped SQL files
+- **Easy restoration**: Browse and restore from previous backups with one click
+- **Backup location**: Automatic storage in Documents/PalmExitGarage_Backups folder
 - Selective database deletion - Choose specific tables to clear (Customers, Vehicles, Parts, etc.)
 - Dual-confirmation safety - Multiple confirmation prompts prevent accidental data loss
 - Smart relationship handling - Respects foreign key constraints and dependent data
 - Complete database status - Real-time record counts and system overview
-- Automated backup system ready (Google Drive integration planned for future release)
 
 ### Comprehensive Vehicle Database
 - 6,057 vehicle combinations covering 2010-2025
@@ -199,10 +215,13 @@ PalmExitGarage/
 - **Database**: localhost:3308
 
 ### Email Configuration
-1. Go to **Email Settings** in the application
-2. Enter Gmail address and App Password
-3. Configure shop name and branding
-4. Test email functionality
+1. Go to **Settings** in the application
+2. **Enable 2-Factor Authentication** on your Gmail account
+3. **Create an App Password**: Visit https://myaccount.google.com/apppasswords
+4. Enter Gmail address and 16-character App Password in settings
+5. Configure shop name and branding
+6. Test email functionality with test button
+7. Email work order receipts and business reports to customers
 
 ---
 

@@ -89,16 +89,8 @@ function WorkOrderDetail({ workOrderId, onClose, onDeleted, onStatusChanged }) {
   };
 
   const handleStatusChange = async (newStatus) => {
-    // Debug logging
-    console.log('=== STATUS CHANGE DEBUG ===');
-    console.log('Current status from DB:', workOrderData?.workOrder?.status);
-    console.log('New status from dropdown:', newStatus);
-    console.log('workOrderData exists:', !!workOrderData);
-    console.log('workOrder exists:', !!workOrderData?.workOrder);
-    
     // Validate workflow: cannot skip Approved status
     if (workOrderData?.workOrder?.status === 'Estimate' && (newStatus === 'Started' || newStatus === 'Complete')) {
-      console.log('VALIDATION TRIGGERED: Cannot skip Approved status');
       alert(
         '⚠️ Work Order Must Be Approved First\n\n' +
         'You cannot change from Estimate directly to Started or Complete.\n\n' +
@@ -107,7 +99,6 @@ function WorkOrderDetail({ workOrderId, onClose, onDeleted, onStatusChanged }) {
       );
       return;
     }
-    console.log('Validation passed, proceeding with status change');
     
     // If status is changing to Complete and customer has email, show completion email prompt
     if (newStatus === 'Complete' && (workOrderData?.workOrder?.email || workOrderData?.workOrder?.customer_email)) {

@@ -544,6 +544,33 @@ class EmailService {
     }
   }
 
+  // Generic send email method
+  async sendEmail({ to, subject, html }) {
+    if (!this.isConfigured) {
+      throw new Error('Email service not configured');
+    }
+
+    const mailOptions = {
+      from: `"${this.shopName}" <${this.shopEmail}>`,
+      to: to,
+      subject: subject,
+      html: html
+    };
+
+    try {
+      const result = await this.transporter.sendMail(mailOptions);
+      console.log(`Email sent successfully to ${to}:`, result.messageId);
+      return {
+        success: true,
+        messageId: result.messageId,
+        email: to
+      };
+    } catch (error) {
+      console.error('Failed to send email:', error);
+      throw error;
+    }
+  }
+
   // Test email configuration
   async sendTestEmail(recipientEmail) {
     if (!this.isConfigured) {

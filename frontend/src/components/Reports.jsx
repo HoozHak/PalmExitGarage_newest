@@ -241,13 +241,13 @@ function Reports() {
             ${data.laborReport.items.map(item => `
             <tr>
               <td>${item.labor_name}</td>
-              <td>${item.total_hours.toFixed(2)}</td>
+              <td>${parseFloat(item.total_hours).toFixed(2)}</td>
               <td>${formatCurrency(item.total_revenue)}</td>
             </tr>
             `).join('')}
             <tr class="total-row">
               <td><strong>TOTALS</strong></td>
-              <td><strong>${data.laborReport.summary.total_hours.toFixed(2)}</strong></td>
+              <td><strong>${parseFloat(data.laborReport.summary.total_hours).toFixed(2)}</strong></td>
               <td><strong>${formatCurrency(data.laborReport.summary.total_revenue)}</strong></td>
             </tr>
           </table>

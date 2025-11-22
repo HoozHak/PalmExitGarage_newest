@@ -847,15 +847,23 @@ app.post('/api/reports/email', async (req, res) => {
         // Use the existing email service
         const emailService = require('./services/emailService');
         
+        if (!emailService.isConfigured) {
+            return res.status(500).json({ 
+                error: 'Email service not configured', 
+                message: 'Please configure email settings in the Settings page before sending reports.' 
+            });
+        }
+        
         await emailService.sendEmail({
             to: emailAddress,
             subject: subject,
             html: emailHTML
         });
         
+        console.log(`Report emailed successfully to ${emailAddress}`);
         res.json({ message: 'Report emailed successfully' });
     } catch (error) {
-        console.error('Error emailing report:', error);
+        console.error('Error emailing report:', error.message);
         res.status(500).json({ error: 'Failed to email report', message: error.message });
     }
 });
@@ -958,7 +966,7 @@ function generateReportEmailHTML(data, startDate, endDate) {
                         `).join('')}
                         <tr class="total-row">
                             <td><strong>TOTALS</strong></td>
-                            <td><strong>${data.laborReport.summary.total_hours.toFixed(2)}</strong></td>
+                            <td><strong>${parseFloat(data.laborReport.summary.total_hours).toFixed(2)}</strong></td>
                             <td><strong>${formatCurrency(data.laborReport.summary.total_revenue)}</strong></td>
                         </tr>
                     </table>
