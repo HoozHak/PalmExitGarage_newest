@@ -1,6 +1,9 @@
 const express = require('express');
 const mysql = require('mysql2');
 const cors = require('cors');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
 const dbConfig = require('./config/database');
 const emailService = require('./services/emailService');
 const configStore = require('./utils/configStore');
@@ -1197,6 +1200,308 @@ app.post('/api/database/delete', (req, res) => {
     deleteNextTable(0);
 });
 
+// List available backups
+app.get('/api/database/backups', (req, res) => {
+    const documentsPath = path.join(os.homedir(), 'Documents', 'PalmExitGarage_Backups');
+    
+    try {
+        // Check if backups directory exists
+        if (!fs.existsSync(documentsPath)) {
+            res.json({ backups: [], backupPath: documentsPath });
+            return;
+        }
+        
+        // Read all backup directories
+        const items = fs.readdirSync(documentsPath, { withFileTypes: true });
+        const backups = items
+            .filter(item => item.isDirectory() && item.name.startsWith('backup_'))
+            .map(dir => {
+                const dirPath = path.join(documentsPath, dir.name);
+                const files = fs.readdirSync(dirPath);
+                const sqlFiles = files.filter(f => f.endsWith('.sql'));
+                
+                // Get directory stats for timestamp
+                const stats = fs.statSync(dirPath);
+                
+                return {
+                    name: dir.name,
+                    path: dirPath,
+                    files: sqlFiles,
+                    created: stats.birthtime,
+                    tables: sqlFiles.map(f => f.replace(/_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.sql$/, ''))
+                };
+            })
+            .sort((a, b) => b.created - a.created); // Sort by newest first
+        
+        res.json({ backups, backupPath: documentsPath });
+    } catch (error) {
+        console.error('Error listing backups:', error);
+        res.status(500).json({ error: 'Failed to list backups', message: error.message });
+    }
+});
+
+// Backup selected database tables
+app.post('/api/database/backup', (req, res) => {
+    const { tables } = req.body;
+    
+    // Validate tables array
+    if (!tables || !Array.isArray(tables) || tables.length === 0) {
+        res.status(400).json({ error: 'No tables specified for backup' });
+        return;
+    }
+    
+    // Map frontend table names to actual database tables
+    const tableMap = {
+        customers: { table: 'customers', description: 'Customers' },
+        vehicles: { table: 'vehicles', description: 'Vehicles' },
+        parts: { table: 'parts', description: 'Parts' },
+        labor: { table: 'labor', description: 'Labor' },
+        workOrders: { table: 'work_orders', description: 'Work Orders' },
+        taxSettings: { table: 'tax_settings', description: 'Tax Settings' }
+    };
+    
+    // Validate table names
+    const validTables = tables.filter(table => tableMap[table]);
+    if (validTables.length !== tables.length) {
+        res.status(400).json({ error: 'Invalid table names provided' });
+        return;
+    }
+    
+    // Create backup directory in user's Documents folder
+    const documentsPath = path.join(os.homedir(), 'Documents', 'PalmExitGarage_Backups');
+    const timestamp = new Date().toISOString().replace(/[:.]/g, '-').split('T')[0] + '_' + new Date().toTimeString().split(' ')[0].replace(/:/g, '-');
+    const backupDir = path.join(documentsPath, `backup_${timestamp}`);
+    
+    try {
+        // Create backup directories
+        if (!fs.existsSync(documentsPath)) {
+            fs.mkdirSync(documentsPath, { recursive: true });
+        }
+        fs.mkdirSync(backupDir, { recursive: true });
+    } catch (err) {
+        console.error('Error creating backup directory:', err);
+        res.status(500).json({ error: 'Failed to create backup directory', message: err.message });
+        return;
+    }
+    
+    const backupFiles = [];
+    let completed = 0;
+    let hasError = false;
+    
+    validTables.forEach(tableKey => {
+        const tableName = tableMap[tableKey].table;
+        const fileName = `${tableName}_${timestamp}.sql`;
+        const filePath = path.join(backupDir, fileName);
+        
+        // Query to get table data
+        db.query(`SELECT * FROM ${tableName}`, (err, rows) => {
+            if (err) {
+                console.error(`Error backing up ${tableName}:`, err);
+                hasError = true;
+                completed++;
+                
+                if (completed === validTables.length && !res.headersSent) {
+                    res.status(500).json({
+                        error: `Failed to backup ${tableName}`,
+                        message: err.message
+                    });
+                }
+                return;
+            }
+            
+            // Generate SQL INSERT statements
+            let sqlContent = `-- Backup of ${tableName} table\n`;
+            sqlContent += `-- Generated: ${new Date().toISOString()}\n`;
+            sqlContent += `-- Records: ${rows.length}\n\n`;
+            
+            if (rows.length > 0) {
+                // Get column names from first row
+                const columns = Object.keys(rows[0]);
+                
+                rows.forEach(row => {
+                    const values = columns.map(col => {
+                        const val = row[col];
+                        if (val === null) return 'NULL';
+                        if (typeof val === 'number') return val;
+                        if (typeof val === 'string') return `'${val.replace(/'/g, "''")}'`;
+                        if (val instanceof Date) return `'${val.toISOString().slice(0, 19).replace('T', ' ')}'`;
+                        return `'${String(val).replace(/'/g, "''")}'`;
+                    });
+                    
+                    sqlContent += `INSERT INTO ${tableName} (${columns.join(', ')}) VALUES (${values.join(', ')});\n`;
+                });
+            } else {
+                sqlContent += `-- No data to backup\n`;
+            }
+            
+            // Write to file
+            fs.writeFile(filePath, sqlContent, (err) => {
+                completed++;
+                
+                if (err) {
+                    console.error(`Error writing backup file for ${tableName}:`, err);
+                    hasError = true;
+                } else {
+                    backupFiles.push({
+                        table: tableMap[tableKey].description,
+                        fileName: fileName,
+                        records: rows.length
+                    });
+                }
+                
+                // Send response after all tables are processed
+                if (completed === validTables.length && !res.headersSent) {
+                    if (hasError) {
+                        res.status(500).json({ 
+                            error: 'Some tables failed to backup',
+                            backupFiles: backupFiles,
+                            backupPath: backupDir
+                        });
+                    } else {
+                        res.json({
+                            message: 'Backup completed successfully',
+                            backupPath: backupDir,
+                            backupFiles: backupFiles
+                        });
+                    }
+                }
+            });
+        });
+    });
+});
+
+// Restore database from backup
+app.post('/api/database/restore', (req, res) => {
+    const { backupPath } = req.body;
+    
+    if (!backupPath) {
+        res.status(400).json({ error: 'Backup path is required' });
+        return;
+    }
+    
+    try {
+        // Verify backup directory exists
+        if (!fs.existsSync(backupPath)) {
+            res.status(404).json({ error: 'Backup directory not found' });
+            return;
+        }
+        
+        // Get all SQL files in the backup directory
+        const files = fs.readdirSync(backupPath).filter(f => f.endsWith('.sql'));
+        
+        if (files.length === 0) {
+            res.status(400).json({ error: 'No backup files found in directory' });
+            return;
+        }
+        
+        const restoredTables = [];
+        let completed = 0;
+        let hasError = false;
+        
+        files.forEach(fileName => {
+            const filePath = path.join(backupPath, fileName);
+            const tableName = fileName.split('_')[0]; // Extract table name from filename
+            
+            // Read the SQL file
+            fs.readFile(filePath, 'utf8', (err, sqlContent) => {
+                if (err) {
+                    console.error(`Error reading backup file ${fileName}:`, err);
+                    hasError = true;
+                    completed++;
+                    
+                    if (completed === files.length && !res.headersSent) {
+                        res.status(500).json({
+                            error: 'Failed to read backup files',
+                            message: err.message
+                        });
+                    }
+                    return;
+                }
+                
+                // Extract INSERT statements
+                const insertStatements = sqlContent
+                    .split('\n')
+                    .filter(line => line.trim().startsWith('INSERT INTO'))
+                    .join('\n');
+                
+                if (!insertStatements) {
+                    completed++;
+                    restoredTables.push({
+                        table: tableName,
+                        records: 0,
+                        message: 'No data to restore'
+                    });
+                    
+                    if (completed === files.length && !res.headersSent) {
+                        res.json({
+                            message: 'Restore completed',
+                            restoredTables: restoredTables
+                        });
+                    }
+                    return;
+                }
+                
+                // First, clear the existing table
+                db.query(`DELETE FROM ${tableName}`, (err) => {
+                    if (err) {
+                        console.error(`Error clearing table ${tableName}:`, err);
+                        hasError = true;
+                        completed++;
+                        
+                        if (completed === files.length && !res.headersSent) {
+                            res.status(500).json({
+                                error: `Failed to clear table ${tableName}`,
+                                message: err.message
+                            });
+                        }
+                        return;
+                    }
+                    
+                    // Execute the INSERT statements
+                    db.query(insertStatements, (err, result) => {
+                        completed++;
+                        
+                        if (err) {
+                            console.error(`Error restoring table ${tableName}:`, err);
+                            hasError = true;
+                            restoredTables.push({
+                                table: tableName,
+                                success: false,
+                                error: err.message
+                            });
+                        } else {
+                            const recordCount = insertStatements.split('INSERT INTO').length - 1;
+                            restoredTables.push({
+                                table: tableName,
+                                success: true,
+                                records: recordCount
+                            });
+                        }
+                        
+                        // Send response after all tables are processed
+                        if (completed === files.length && !res.headersSent) {
+                            if (hasError) {
+                                res.status(500).json({
+                                    error: 'Some tables failed to restore',
+                                    restoredTables: restoredTables
+                                });
+                            } else {
+                                res.json({
+                                    message: 'Database restored successfully',
+                                    restoredTables: restoredTables
+                                });
+                            }
+                        }
+                    });
+                });
+            });
+        });
+    } catch (error) {
+        console.error('Error restoring database:', error);
+        res.status(500).json({ error: 'Failed to restore database', message: error.message });
+    }
+});
+
 // ===== WORK ORDERS =====
 // Get all work orders
 app.get('/api/work-orders', (req, res) => {
@@ -1215,13 +1520,28 @@ app.get('/api/work-orders', (req, res) => {
             res.status(500).json({ error: 'Database error' });
             return;
         }
-        res.json(results);
+        
+        // Transform database status to frontend format
+        const statusMap = {
+            'estimate': 'Estimate',
+            'approved': 'Approved',
+            'in_progress': 'Started',
+            'completed': 'Complete',
+            'cancelled': 'Cancelled'
+        };
+        
+        const transformedResults = results.map(wo => ({
+            ...wo,
+            status: statusMap[wo.status] || wo.status
+        }));
+        
+        res.json(transformedResults);
     });
 });
 
 // Create new work order/estimate
 app.post('/api/work-orders', (req, res) => {
-    const { customer_id, vehicle_id, parts, labor, tax_rate, notes } = req.body;
+    const { customer_id, vehicle_id, parts, labor, tax_rate, notes, current_mileage } = req.body;
     
     // Calculate totals
     let subtotal_cents = 0;
@@ -1251,6 +1571,22 @@ app.post('/api/work-orders', (req, res) => {
         
         const work_order_id = result.insertId;
         let promises = [];
+        
+        // Update vehicle mileage if provided
+        if (current_mileage && vehicle_id) {
+            const updateMileageQuery = 'UPDATE vehicles SET mileage = ? WHERE vehicle_id = ?';
+            promises.push(new Promise((resolve, reject) => {
+                db.query(updateMileageQuery, [current_mileage, vehicle_id], (err, result) => {
+                    if (err) {
+                        console.error(`Error updating mileage for vehicle ${vehicle_id}:`, err);
+                        reject(err);
+                    } else {
+                        console.log(`Updated mileage to ${current_mileage} for vehicle ${vehicle_id}`);
+                        resolve();
+                    }
+                });
+            }));
+        }
         
         // Insert parts and deduct inventory if this is an approved work order
         if (parts && parts.length > 0) {
@@ -1366,8 +1702,20 @@ app.get('/api/work-orders/:id', (req, res) => {
                     return;
                 }
                 
+                // Transform database status to frontend format
+                const statusMap = {
+                    'estimate': 'Estimate',
+                    'approved': 'Approved',
+                    'in_progress': 'Started',
+                    'completed': 'Complete',
+                    'cancelled': 'Cancelled'
+                };
+                
+                const workOrder = workOrderResult[0];
+                workOrder.status = statusMap[workOrder.status] || workOrder.status;
+                
                 res.json({
-                    workOrder: workOrderResult[0],
+                    workOrder: workOrder,
                     parts: partsResult,
                     labor: laborResult
                 });
@@ -1445,10 +1793,20 @@ app.put('/api/work-orders/:id/status', async (req, res) => {
     const { status } = req.body;
     const workOrderId = req.params.id;
     
-    const validStatuses = ['Estimate', 'Approved', 'Started', 'Complete', 'Cancelled'];
-    if (!validStatuses.includes(status)) {
+    // Map frontend status names to database ENUM values
+    const statusMap = {
+        'Estimate': 'estimate',
+        'Approved': 'approved',
+        'Started': 'in_progress',
+        'Complete': 'completed',
+        'Cancelled': 'cancelled'
+    };
+    
+    if (!statusMap[status]) {
         return res.status(400).json({ error: 'Invalid status value. Valid statuses are: Estimate, Approved, Started, Complete, Cancelled' });
     }
+    
+    const dbStatus = statusMap[status];
     
     // First get the current status and inventory deduction flag to check if we should deduct inventory
     const getCurrentStatusQuery = 'SELECT status, inventory_deducted FROM work_orders WHERE work_order_id = ?';
@@ -1467,16 +1825,28 @@ app.put('/api/work-orders/:id/status', async (req, res) => {
         
         const currentStatus = statusResult[0].status;
         const inventoryAlreadyDeducted = statusResult[0].inventory_deducted || false;
-        const isApprovingEstimate = currentStatus === 'Estimate' && status === 'Approved' && !inventoryAlreadyDeducted;
+        
+        // Enforce workflow: Estimate must be Approved before progressing to Started or Complete
+        console.log(`Status change check: current='${currentStatus}', new='${dbStatus}', status='${status}'`);
+        if (currentStatus === 'estimate' && (dbStatus === 'in_progress' || dbStatus === 'completed')) {
+            res.status(400).json({ 
+                error: 'Work order must be Approved before progressing to Started or Complete status',
+                currentStatus: currentStatus,
+                attemptedStatus: status,
+                message: 'Please change status to "Approved" first, then proceed to "Started" or "Complete"'
+            });
+            return;
+        }
+        const isApprovingEstimate = currentStatus === 'estimate' && dbStatus === 'approved' && !inventoryAlreadyDeducted;
         
         // Update the status and inventory flag if needed
         let updateStatusQuery, updateParams;
         if (isApprovingEstimate) {
             updateStatusQuery = 'UPDATE work_orders SET status = ?, inventory_deducted = TRUE WHERE work_order_id = ?';
-            updateParams = [status, workOrderId];
+            updateParams = [dbStatus, workOrderId];
         } else {
             updateStatusQuery = 'UPDATE work_orders SET status = ? WHERE work_order_id = ?';
-            updateParams = [status, workOrderId];
+            updateParams = [dbStatus, workOrderId];
         }
         
         db.query(updateStatusQuery, updateParams, async (err, result) => {

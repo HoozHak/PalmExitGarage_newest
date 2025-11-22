@@ -20,6 +20,11 @@ function InventoryManagerEnhanced() {
     taxSettings: false
   });
   const [isDeletingDatabases, setIsDeletingDatabases] = useState(false);
+  const [isBackingUp, setIsBackingUp] = useState(false);
+  const [isRestoring, setIsRestoring] = useState(false);
+  const [availableBackups, setAvailableBackups] = useState([]);
+  const [selectedBackup, setSelectedBackup] = useState(null);
+  const [backupPath, setBackupPath] = useState('');
   const [databaseCounts, setDatabaseCounts] = useState({
     customers: 0,
     vehicles: 0,
@@ -89,10 +94,11 @@ function InventoryManagerEnhanced() {
     loadDatabaseCounts();
   }, []);
   
-  // Reload database counts when active tab changes to database
+  // Reload database counts and backups when active tab changes to database
   useEffect(() => {
     if (activeTab === 'database') {
       loadDatabaseCounts();
+      loadBackups();
     }
   }, [activeTab]);
 
@@ -487,6 +493,128 @@ function InventoryManagerEnhanced() {
       ...prev,
       [database]: checked
     }));
+  };
+
+  const loadBackups = async () => {
+    try {
+      const response = await fetch(`${API_BASE}/database/backups`);
+      if (response.ok) {
+        const data = await response.json();
+        setAvailableBackups(data.backups);
+        setBackupPath(data.backupPath);
+      }
+    } catch (error) {
+      console.error('Error loading backups:', error);
+    }
+  };
+
+  const handleRestoreDatabase = async () => {
+    if (!selectedBackup) {
+      alert('Please select a backup to restore.');
+      return;
+    }
+    
+    // Show warning with confirmation
+    const tablesList = selectedBackup.tables.join(', ');
+    const confirmed = confirm(
+      `⚠️ WARNING - DATABASE RESTORE ⚠️\n\n` +
+      `You are about to restore the following databases:\n${tablesList}\n\n` +
+      `⚠️ THIS WILL PERMANENTLY OVERWRITE ALL EXISTING DATA IN THESE TABLES! ⚠️\n\n` +
+      `This action will:\n` +
+      `• Delete all current data in these tables\n` +
+      `• Replace it with data from the backup\n` +
+      `• Cannot be undone\n\n` +
+      `Backup: ${selectedBackup.name}\n` +
+      `Created: ${new Date(selectedBackup.created).toLocaleString()}\n\n` +
+      `Are you absolutely sure you want to proceed?\n\n` +
+      `Click OK to restore, or Cancel to abort.`
+    );
+    
+    if (!confirmed) {
+      return;
+    }
+    
+    setIsRestoring(true);
+    
+    try {
+      const response = await fetch(`${API_BASE}/database/restore`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          backupPath: selectedBackup.path
+        })
+      });
+      
+      if (response.ok) {
+        const result = await response.json();
+        alert(
+          `✅ Database restored successfully!\n\n` +
+          `Restored tables:\n` +
+          result.restoredTables.map(table => 
+            `• ${table.table}: ${table.records} records restored`
+          ).join('\n')
+        );
+        
+        // Reload data
+        loadDatabaseCounts();
+        loadParts();
+        loadLabor();
+        setSelectedBackup(null);
+      } else {
+        const error = await response.json();
+        alert(`Restore failed:\n${error.message || error.error}`);
+      }
+    } catch (error) {
+      console.error('Error restoring database:', error);
+      alert('Network error: Could not restore database');
+    } finally {
+      setIsRestoring(false);
+    }
+  };
+
+  const handleBackupDatabases = async () => {
+    const selectedTables = Object.keys(selectedDatabases).filter(key => selectedDatabases[key]);
+    
+    if (selectedTables.length === 0) {
+      alert('Please select at least one database to backup.');
+      return;
+    }
+    
+    setIsBackingUp(true);
+    
+    try {
+      const response = await fetch(`${API_BASE}/database/backup`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          tables: selectedTables
+        })
+      });
+      
+      if (response.ok) {
+        const result = await response.json();
+        alert(
+          `✅ Backup completed successfully!\n\n` +
+          `Backup location:\n${result.backupPath}\n\n` +
+          `Files created:\n` +
+          result.backupFiles.map(file => 
+            `• ${file.table}: ${file.records} records (${file.fileName})`
+          ).join('\n')
+        );
+      } else {
+        const error = await response.json();
+        alert(`Backup failed:\n${error.message || error.error}`);
+      }
+    } catch (error) {
+      console.error('Error backing up databases:', error);
+      alert('Network error: Could not backup databases');
+    } finally {
+      setIsBackingUp(false);
+    }
   };
 
   const handleDeleteDatabases = async () => {
@@ -2088,8 +2216,37 @@ function InventoryManagerEnhanced() {
                 
                 <div style={{
                   display: 'flex',
-                  justifyContent: 'center'
+                  justifyContent: 'center',
+                  gap: '15px'
                 }}>
+                  <button
+                    onClick={handleBackupDatabases}
+                    disabled={isBackingUp || Object.values(selectedDatabases).every(v => !v)}
+                    style={{
+                      backgroundColor: isBackingUp ? '#666' : '#4CAF50',
+                      color: 'white',
+                      padding: '15px 30px',
+                      fontSize: '16px',
+                      fontWeight: 'bold',
+                      border: 'none',
+                      borderRadius: '8px',
+                      cursor: isBackingUp || Object.values(selectedDatabases).every(v => !v) ? 'not-allowed' : 'pointer',
+                      opacity: Object.values(selectedDatabases).every(v => !v) ? 0.5 : 1,
+                      transition: 'all 0.3s'
+                    }}
+                  >
+                    {isBackingUp ? (
+                      <span>
+                        <span style={{ marginRight: '8px' }}>⏳</span>
+                        Backing Up...
+                      </span>
+                    ) : (
+                      <span>
+                        <span style={{ marginRight: '8px' }}>💾</span>
+                        Backup Selected Databases
+                      </span>
+                    )}
+                  </button>
                   <button
                     onClick={handleDeleteDatabases}
                     disabled={isDeletingDatabases || Object.values(selectedDatabases).every(v => !v)}
@@ -2157,6 +2314,168 @@ function InventoryManagerEnhanced() {
                         })
                         .join(', ')}
                     </div>
+                  </div>
+                )}
+              </div>
+              
+              {/* Restore Backup Section */}
+              <div style={{
+                backgroundColor: '#333',
+                padding: '20px',
+                borderRadius: '10px',
+                marginBottom: '20px'
+              }}>
+                <h4 style={{
+                  color: '#FFD329',
+                  marginTop: 0,
+                  marginBottom: '15px',
+                  display: 'flex',
+                  alignItems: 'center'
+                }}>
+                  <span style={{ marginRight: '8px' }}>📂</span>
+                  Restore from Backup
+                </h4>
+                
+                <p style={{
+                  color: '#ccc',
+                  fontSize: '14px',
+                  marginBottom: '15px'
+                }}>
+                  Select a backup to restore your databases. Located in: {backupPath || 'Documents/PalmExitGarage_Backups'}
+                </p>
+                
+                {availableBackups.length === 0 ? (
+                  <div style={{
+                    padding: '20px',
+                    textAlign: 'center',
+                    backgroundColor: '#444',
+                    borderRadius: '8px',
+                    color: '#999'
+                  }}>
+                    <div style={{ fontSize: '48px', marginBottom: '10px' }}>📁</div>
+                    <div>No backups found. Create a backup first!</div>
+                  </div>
+                ) : (
+                  <div>
+                    <div style={{
+                      maxHeight: '300px',
+                      overflowY: 'auto',
+                      marginBottom: '15px'
+                    }}>
+                      {availableBackups.map((backup, index) => (
+                        <div
+                          key={index}
+                          onClick={() => setSelectedBackup(backup)}
+                          style={{
+                            backgroundColor: selectedBackup?.name === backup.name ? '#4CAF50' : '#444',
+                            padding: '15px',
+                            borderRadius: '8px',
+                            marginBottom: '10px',
+                            cursor: 'pointer',
+                            border: selectedBackup?.name === backup.name ? '2px solid #4CAF50' : '1px solid #666',
+                            transition: 'all 0.3s'
+                          }}
+                        >
+                          <div style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'flex-start',
+                            marginBottom: '8px'
+                          }}>
+                            <div style={{
+                              fontWeight: 'bold',
+                              color: selectedBackup?.name === backup.name ? 'white' : '#FFD329',
+                              fontSize: '14px'
+                            }}>
+                              {backup.name}
+                            </div>
+                            <div style={{
+                              fontSize: '12px',
+                              color: selectedBackup?.name === backup.name ? '#e0e0e0' : '#999'
+                            }}>
+                              {new Date(backup.created).toLocaleString()}
+                            </div>
+                          </div>
+                          <div style={{
+                            fontSize: '12px',
+                            color: selectedBackup?.name === backup.name ? '#e0e0e0' : '#ccc'
+                          }}>
+                            <strong>Tables:</strong> {backup.tables.join(', ')}
+                          </div>
+                          <div style={{
+                            fontSize: '11px',
+                            color: selectedBackup?.name === backup.name ? '#d0d0d0' : '#999',
+                            marginTop: '5px'
+                          }}>
+                            {backup.files.length} file(s)
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    
+                    <div style={{
+                      display: 'flex',
+                      justifyContent: 'center'
+                    }}>
+                      <button
+                        onClick={handleRestoreDatabase}
+                        disabled={isRestoring || !selectedBackup}
+                        style={{
+                          backgroundColor: isRestoring ? '#666' : '#2196F3',
+                          color: 'white',
+                          padding: '15px 30px',
+                          fontSize: '16px',
+                          fontWeight: 'bold',
+                          border: 'none',
+                          borderRadius: '8px',
+                          cursor: isRestoring || !selectedBackup ? 'not-allowed' : 'pointer',
+                          opacity: !selectedBackup ? 0.5 : 1,
+                          transition: 'all 0.3s'
+                        }}
+                      >
+                        {isRestoring ? (
+                          <span>
+                            <span style={{ marginRight: '8px' }}>⏳</span>
+                            Restoring Database...
+                          </span>
+                        ) : (
+                          <span>
+                            <span style={{ marginRight: '8px' }}>🔄</span>
+                            Restore Selected Backup
+                          </span>
+                        )}
+                      </button>
+                    </div>
+                    
+                    {selectedBackup && (
+                      <div style={{
+                        marginTop: '15px',
+                        padding: '15px',
+                        backgroundColor: '#444',
+                        borderRadius: '8px',
+                        border: '1px solid #2196F3'
+                      }}>
+                        <div style={{
+                          color: '#2196F3',
+                          fontWeight: 'bold',
+                          marginBottom: '8px',
+                          display: 'flex',
+                          alignItems: 'center'
+                        }}>
+                          <span style={{ marginRight: '8px' }}>ℹ️</span>
+                          Selected Backup:
+                        </div>
+                        <div style={{
+                          color: '#ccc',
+                          fontSize: '14px'
+                        }}>
+                          {selectedBackup.name}<br />
+                          <span style={{ fontSize: '12px', color: '#999' }}>
+                            {new Date(selectedBackup.created).toLocaleString()}
+                          </span>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

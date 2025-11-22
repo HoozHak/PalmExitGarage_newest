@@ -21,6 +21,8 @@ function ExistingCustomer() {
   const [selectedVehicle, setSelectedVehicle] = useState(null);
   const [showFullWorkOrderDetail, setShowFullWorkOrderDetail] = useState(false);
   const [selectedWorkOrderId, setSelectedWorkOrderId] = useState(null);
+  const [editingVehicle, setEditingVehicle] = useState(null);
+  const [vehicleEditMode, setVehicleEditMode] = useState(false);
 
   useEffect(() => {
     loadCustomers();
@@ -266,6 +268,48 @@ function ExistingCustomer() {
         workOrders: updatedWorkOrders
       });
     }
+  };
+
+  const handleEditVehicle = (vehicle) => {
+    setEditingVehicle({ ...vehicle });
+    setVehicleEditMode(true);
+  };
+
+  const handleSaveVehicle = async () => {
+    try {
+      const response = await fetch(`${API_BASE}/vehicles/${editingVehicle.vehicle_id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(editingVehicle),
+      });
+
+      if (response.ok) {
+        // Update the vehicle in local state
+        const updatedVehicles = customerHistory.vehicles.map(v =>
+          v.vehicle_id === editingVehicle.vehicle_id ? editingVehicle : v
+        );
+        setCustomerHistory({
+          ...customerHistory,
+          vehicles: updatedVehicles
+        });
+        setVehicleEditMode(false);
+        setEditingVehicle(null);
+        alert('Vehicle updated successfully!');
+      } else {
+        const error = await response.json();
+        alert('Error updating vehicle: ' + error.message);
+      }
+    } catch (error) {
+      console.error('Error:', error);
+      alert('Network error: Could not connect to server');
+    }
+  };
+
+  const handleCancelVehicleEdit = () => {
+    setVehicleEditMode(false);
+    setEditingVehicle(null);
   };
 
   return (
@@ -709,73 +753,250 @@ function ExistingCustomer() {
                 <p style={{ color: '#ccc', fontStyle: 'italic' }}>No vehicles registered for this customer.</p>
               ) : (
                 <div style={{ display: 'grid', gap: '15px' }}>
-                  {customerHistory.vehicles.map(vehicle => (
-                    <div
-                      key={vehicle.vehicle_id}
-                      style={{
-                        backgroundColor: '#444',
-                        padding: '15px',
-                        borderRadius: '5px',
-                        border: '1px solid #666'
-                      }}
-                    >
-                      <div style={{
-                        display: 'grid',
-                        gridTemplateColumns: '2fr 1fr 1fr 1fr',
-                        gap: '15px',
-                        alignItems: 'center'
-                      }}>
-                        <div>
-                          <div style={{ fontWeight: 'bold', fontSize: '16px' }}>
-                            {vehicle.year} {vehicle.make} {vehicle.model}
+                  {customerHistory.vehicles.map(vehicle => {
+                    const isEditing = vehicleEditMode && editingVehicle?.vehicle_id === vehicle.vehicle_id;
+                    
+                    if (isEditing) {
+                      // Edit mode for this vehicle
+                      return (
+                        <div
+                          key={vehicle.vehicle_id}
+                          style={{
+                            backgroundColor: '#444',
+                            padding: '15px',
+                            borderRadius: '5px',
+                            border: '2px solid #FFD329'
+                          }}
+                        >
+                          <div style={{ marginBottom: '15px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <h4 style={{ margin: 0, color: '#FFD329' }}>Editing Vehicle #{vehicle.vehicle_id}</h4>
+                            <div style={{ display: 'flex', gap: '8px' }}>
+                              <button
+                                onClick={handleSaveVehicle}
+                                style={{
+                                  backgroundColor: '#4CAF50',
+                                  color: 'white',
+                                  padding: '6px 12px',
+                                  fontSize: '12px',
+                                  fontWeight: 'bold',
+                                  border: 'none',
+                                  borderRadius: '4px',
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                Save
+                              </button>
+                              <button
+                                onClick={handleCancelVehicleEdit}
+                                style={{
+                                  backgroundColor: '#666',
+                                  color: '#FFD329',
+                                  padding: '6px 12px',
+                                  fontSize: '12px',
+                                  border: '1px solid #888',
+                                  borderRadius: '4px',
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                Cancel
+                              </button>
+                            </div>
                           </div>
-                          <div style={{ color: '#ccc', fontSize: '14px' }}>
-                            Vehicle ID: {vehicle.vehicle_id}
+                          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '10px' }}>
+                            <div>
+                              <label style={{ display: 'block', fontSize: '12px', marginBottom: '4px', fontWeight: 'bold' }}>Year</label>
+                              <input
+                                type="number"
+                                value={editingVehicle.year}
+                                onChange={(e) => setEditingVehicle(prev => ({...prev, year: parseInt(e.target.value)}))}
+                                style={{
+                                  width: '100%',
+                                  padding: '8px',
+                                  borderRadius: '4px',
+                                  border: '1px solid #666',
+                                  backgroundColor: '#555',
+                                  color: '#FFD329',
+                                  fontSize: '14px'
+                                }}
+                              />
+                            </div>
+                            <div>
+                              <label style={{ display: 'block', fontSize: '12px', marginBottom: '4px', fontWeight: 'bold' }}>Make</label>
+                              <input
+                                type="text"
+                                value={editingVehicle.make}
+                                onChange={(e) => setEditingVehicle(prev => ({...prev, make: e.target.value}))}
+                                style={{
+                                  width: '100%',
+                                  padding: '8px',
+                                  borderRadius: '4px',
+                                  border: '1px solid #666',
+                                  backgroundColor: '#555',
+                                  color: '#FFD329',
+                                  fontSize: '14px'
+                                }}
+                              />
+                            </div>
+                            <div>
+                              <label style={{ display: 'block', fontSize: '12px', marginBottom: '4px', fontWeight: 'bold' }}>Model</label>
+                              <input
+                                type="text"
+                                value={editingVehicle.model}
+                                onChange={(e) => setEditingVehicle(prev => ({...prev, model: e.target.value}))}
+                                style={{
+                                  width: '100%',
+                                  padding: '8px',
+                                  borderRadius: '4px',
+                                  border: '1px solid #666',
+                                  backgroundColor: '#555',
+                                  color: '#FFD329',
+                                  fontSize: '14px'
+                                }}
+                              />
+                            </div>
+                            <div>
+                              <label style={{ display: 'block', fontSize: '12px', marginBottom: '4px', fontWeight: 'bold' }}>Color</label>
+                              <input
+                                type="text"
+                                value={editingVehicle.color || ''}
+                                onChange={(e) => setEditingVehicle(prev => ({...prev, color: e.target.value}))}
+                                style={{
+                                  width: '100%',
+                                  padding: '8px',
+                                  borderRadius: '4px',
+                                  border: '1px solid #666',
+                                  backgroundColor: '#555',
+                                  color: '#FFD329',
+                                  fontSize: '14px'
+                                }}
+                              />
+                            </div>
+                            <div>
+                              <label style={{ display: 'block', fontSize: '12px', marginBottom: '4px', fontWeight: 'bold' }}>License Plate</label>
+                              <input
+                                type="text"
+                                value={editingVehicle.license_plate || ''}
+                                onChange={(e) => setEditingVehicle(prev => ({...prev, license_plate: e.target.value}))}
+                                style={{
+                                  width: '100%',
+                                  padding: '8px',
+                                  borderRadius: '4px',
+                                  border: '1px solid #666',
+                                  backgroundColor: '#555',
+                                  color: '#FFD329',
+                                  fontSize: '14px'
+                                }}
+                              />
+                            </div>
+                            <div>
+                              <label style={{ display: 'block', fontSize: '12px', marginBottom: '4px', fontWeight: 'bold' }}>Mileage</label>
+                              <input
+                                type="number"
+                                value={editingVehicle.mileage || ''}
+                                onChange={(e) => setEditingVehicle(prev => ({...prev, mileage: parseInt(e.target.value) || null}))}
+                                style={{
+                                  width: '100%',
+                                  padding: '8px',
+                                  borderRadius: '4px',
+                                  border: '1px solid #666',
+                                  backgroundColor: '#555',
+                                  color: '#FFD329',
+                                  fontSize: '14px'
+                                }}
+                              />
+                            </div>
+                            <div style={{ gridColumn: '1 / -1' }}>
+                              <label style={{ display: 'block', fontSize: '12px', marginBottom: '4px', fontWeight: 'bold' }}>VIN</label>
+                              <input
+                                type="text"
+                                value={editingVehicle.vin || ''}
+                                onChange={(e) => setEditingVehicle(prev => ({...prev, vin: e.target.value}))}
+                                style={{
+                                  width: '100%',
+                                  padding: '8px',
+                                  borderRadius: '4px',
+                                  border: '1px solid #666',
+                                  backgroundColor: '#555',
+                                  color: '#FFD329',
+                                  fontSize: '14px'
+                                }}
+                              />
+                            </div>
                           </div>
                         </div>
-                        <div style={{ color: '#ccc' }}>
-                          {vehicle.color && `${vehicle.color}`}
-                          {vehicle.license_plate && <br />}
-                          {vehicle.license_plate && `Plate: ${vehicle.license_plate}`}
-                        </div>
-                        <div style={{ color: '#ccc' }}>
-                          {vehicle.mileage ? `${vehicle.mileage.toLocaleString()} miles` : 'Mileage: N/A'}
-                          {vehicle.vin && <br />}
-                          {vehicle.vin && `VIN: ${vehicle.vin.slice(-4)}`}
-                        </div>
-                        <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                          <button
-                            onClick={() => handleCreateWorkOrder(vehicle)}
-                            style={{
-                              backgroundColor: '#4CAF50',
-                              color: 'white',
-                              padding: '6px 12px',
-                              fontSize: '12px',
-                              fontWeight: 'bold',
-                              border: 'none',
-                              borderRadius: '4px',
-                              cursor: 'pointer'
-                            }}
-                          >
-                            🔧 Work Order
-                          </button>
-                          <button
-                            style={{
-                              backgroundColor: '#666',
-                              color: '#FFD329',
-                              padding: '6px 12px',
-                              fontSize: '12px',
-                              border: '1px solid #888',
-                              borderRadius: '4px',
-                              cursor: 'pointer'
-                            }}
-                          >
-                            Edit
-                          </button>
+                      );
+                    }
+                    
+                    // Normal display mode
+                    return (
+                      <div
+                        key={vehicle.vehicle_id}
+                        style={{
+                          backgroundColor: '#444',
+                          padding: '15px',
+                          borderRadius: '5px',
+                          border: '1px solid #666'
+                        }}
+                      >
+                        <div style={{
+                          display: 'grid',
+                          gridTemplateColumns: '2fr 1fr 1fr 1fr',
+                          gap: '15px',
+                          alignItems: 'center'
+                        }}>
+                          <div>
+                            <div style={{ fontWeight: 'bold', fontSize: '16px' }}>
+                              {vehicle.year} {vehicle.make} {vehicle.model}
+                            </div>
+                            <div style={{ color: '#ccc', fontSize: '14px' }}>
+                              Vehicle ID: {vehicle.vehicle_id}
+                            </div>
+                          </div>
+                          <div style={{ color: '#ccc' }}>
+                            {vehicle.color && `${vehicle.color}`}
+                            {vehicle.license_plate && <br />}
+                            {vehicle.license_plate && `Plate: ${vehicle.license_plate}`}
+                          </div>
+                          <div style={{ color: '#ccc' }}>
+                            {vehicle.mileage ? `${vehicle.mileage.toLocaleString()} miles` : 'Mileage: N/A'}
+                            {vehicle.vin && <br />}
+                            {vehicle.vin && `VIN: ${vehicle.vin.slice(-4)}`}
+                          </div>
+                          <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                            <button
+                              onClick={() => handleCreateWorkOrder(vehicle)}
+                              style={{
+                                backgroundColor: '#4CAF50',
+                                color: 'white',
+                                padding: '6px 12px',
+                                fontSize: '12px',
+                                fontWeight: 'bold',
+                                border: 'none',
+                                borderRadius: '4px',
+                                cursor: 'pointer'
+                              }}
+                            >
+                              🔧 Work Order
+                            </button>
+                            <button
+                              onClick={() => handleEditVehicle(vehicle)}
+                              style={{
+                                backgroundColor: '#666',
+                                color: '#FFD329',
+                                padding: '6px 12px',
+                                fontSize: '12px',
+                                border: '1px solid #888',
+                                borderRadius: '4px',
+                                cursor: 'pointer'
+                              }}
+                            >
+                              Edit
+                            </button>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>

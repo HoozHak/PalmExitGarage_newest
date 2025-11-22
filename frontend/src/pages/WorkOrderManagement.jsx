@@ -68,10 +68,30 @@ function WorkOrderManagement() {
   };
 
   const handleStatusUpdate = async (workOrderId, newStatus) => {
+    const workOrder = workOrders.find(wo => wo.work_order_id === workOrderId);
+    
+    // Debug logging
+    console.log('=== STATUS UPDATE DEBUG (Management) ===');
+    console.log('Work Order ID:', workOrderId);
+    console.log('Current status:', workOrder?.status);
+    console.log('New status:', newStatus);
+    console.log('Work order exists:', !!workOrder);
+    
+    // Validate workflow: cannot skip Approved status
+    if (workOrder && workOrder.status === 'Estimate' && (newStatus === 'Started' || newStatus === 'Complete')) {
+      console.log('VALIDATION TRIGGERED: Cannot skip Approved status');
+      alert(
+        '⚠️ Work Order Must Be Approved First\n\n' +
+        'You cannot change from Estimate directly to Started or Complete.\n\n' +
+        'Please change the status to "Approved" first, then proceed to "Started" or "Complete".\n\n' +
+        'This ensures inventory is properly tracked and deducted.'
+      );
+      return;
+    }
+    console.log('Validation passed in Management page');
+    
     // Special handling for Complete status - show email choice dialog
     if (newStatus === 'Complete') {
-      const workOrder = workOrders.find(wo => wo.work_order_id === workOrderId);
-      
       // Check if work order has customer email - if so, show email choice
       if (workOrder && workOrder.customer_name) {
         setPendingStatusChange({ workOrderId, newStatus, workOrder });

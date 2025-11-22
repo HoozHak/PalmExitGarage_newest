@@ -13,7 +13,8 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
     parts: [], // { part_id, quantity, cost_cents }
     labor: [], // { labor_id, quantity, cost_cents }
     tax_rate: 0.0825, // Default, will be loaded from settings
-    notes: ''
+    notes: '',
+    current_mileage: vehicleData?.mileage || ''
   });
   const [taxSettings, setTaxSettings] = useState(null);
 
@@ -131,6 +132,13 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
     }));
   };
 
+  const handleMileageChange = (e) => {
+    setWorkOrder(prev => ({
+      ...prev,
+      current_mileage: e.target.value
+    }));
+  };
+
   const addPartRow = () => {
     setSelectedParts([...selectedParts, { part_id: '', quantity: 1 }]);
   };
@@ -220,6 +228,12 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
       newErrors.vehicle_id = 'Vehicle is required';
     }
 
+    if (!workOrder.current_mileage || workOrder.current_mileage.trim() === '') {
+      newErrors.current_mileage = 'Current mileage is required';
+    } else if (isNaN(parseInt(workOrder.current_mileage))) {
+      newErrors.current_mileage = 'Mileage must be a number';
+    }
+
     const validParts = selectedParts.filter(p => p.part_id && p.quantity);
     const validLabor = selectedLabor.filter(l => l.labor_id && l.quantity);
 
@@ -283,6 +297,7 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
           labor: laborData,
           tax_rate: workOrder.tax_rate,
           notes: workOrder.notes,
+          current_mileage: parseInt(workOrder.current_mileage),
           custom_timestamp: timeInfo.timestamp,
           timezone_info: timeInfo.timezoneInfo,
           display_time: timeInfo.displayTime,
@@ -448,6 +463,52 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
           )}
         </div>
       )}
+
+      {/* Current Mileage */}
+      <div style={{
+        backgroundColor: '#333',
+        padding: '20px',
+        borderRadius: '10px',
+        border: '2px solid #FFD329',
+        marginBottom: '25px'
+      }}>
+        <h4 style={{ margin: 0, marginBottom: '15px', color: '#FFD329' }}>📊 Current Vehicle Mileage</h4>
+        <input
+          type="number"
+          min="0"
+          value={workOrder.current_mileage}
+          onChange={handleMileageChange}
+          style={{
+            width: '100%',
+            padding: '12px',
+            borderRadius: '5px',
+            border: errors.current_mileage ? '2px solid #ff4444' : '1px solid #666',
+            backgroundColor: '#444',
+            color: '#FFD329',
+            fontSize: '16px'
+          }}
+          placeholder="Enter current odometer reading (e.g., 45000)"
+        />
+        {errors.current_mileage && (
+          <div style={{
+            color: '#ff4444',
+            fontSize: '14px',
+            marginTop: '8px',
+            fontWeight: 'bold'
+          }}>
+            {errors.current_mileage}
+          </div>
+        )}
+        <p style={{
+          color: '#ccc',
+          fontSize: '14px',
+          marginTop: '10px',
+          marginBottom: 0,
+          fontStyle: 'italic'
+        }}>
+          This will update the vehicle's mileage record automatically.
+        </p>
+      </div>
 
       {/* Parts Selection */}
       <div style={{ marginBottom: '25px' }}>
