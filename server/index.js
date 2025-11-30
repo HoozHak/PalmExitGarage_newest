@@ -54,6 +54,24 @@ app.get('/api/customers', (req, res) => {
     });
 });
 
+// Get recent customers with profile changes
+app.get('/api/customers/recent/updated', (req, res) => {
+    const query = `
+        SELECT customer_id, first_name, last_name, phone, email, city, state, updated_at 
+        FROM customers 
+        ORDER BY updated_at DESC 
+        LIMIT 5
+    `;
+    db.query(query, (err, results) => {
+        if (err) {
+            console.error(err);
+            res.status(500).json({ error: 'Database error' });
+            return;
+        }
+        res.json(results);
+    });
+});
+
 // Get single customer
 app.get('/api/customers/:id', (req, res) => {
     const query = 'SELECT * FROM customers WHERE customer_id = ?';
@@ -758,10 +776,10 @@ app.post('/api/reports/generate', async (req, res) => {
             });
             
             const partsSummary = partsResults.reduce((acc, item) => ({
-                total_quantity: acc.total_quantity + item.quantity,
-                total_revenue: acc.total_revenue + item.total_revenue,
-                total_cost: acc.total_cost + item.total_cost,
-                total_profit: acc.total_profit + item.profit
+                total_quantity: acc.total_quantity + Number(item.quantity),
+                total_revenue: acc.total_revenue + Number(item.total_revenue),
+                total_cost: acc.total_cost + Number(item.total_cost),
+                total_profit: acc.total_profit + Number(item.profit)
             }), { total_quantity: 0, total_revenue: 0, total_cost: 0, total_profit: 0 });
             
             reports.partsReport = {
@@ -796,7 +814,7 @@ app.post('/api/reports/generate', async (req, res) => {
             
             const laborSummary = laborResults.reduce((acc, item) => ({
                 total_hours: acc.total_hours + parseFloat(item.total_hours),
-                total_revenue: acc.total_revenue + item.total_revenue
+                total_revenue: acc.total_revenue + Number(item.total_revenue)
             }), { total_hours: 0, total_revenue: 0 });
             
             reports.laborReport = {

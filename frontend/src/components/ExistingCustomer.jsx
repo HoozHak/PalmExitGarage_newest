@@ -11,6 +11,7 @@ function ExistingCustomer() {
   const [searchTerm, setSearchTerm] = useState('');
   const [customers, setCustomers] = useState([]);
   const [filteredCustomers, setFilteredCustomers] = useState([]);
+  const [recentCustomers, setRecentCustomers] = useState([]);
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [customerHistory, setCustomerHistory] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -26,6 +27,7 @@ function ExistingCustomer() {
 
   useEffect(() => {
     loadCustomers();
+    loadRecentCustomers();
   }, []);
 
   useEffect(() => {
@@ -51,6 +53,18 @@ function ExistingCustomer() {
       }
     } catch (error) {
       console.error('Error loading customers:', error);
+    }
+  };
+
+  const loadRecentCustomers = async () => {
+    try {
+      const response = await fetch(`${API_BASE}/customers/recent/updated`);
+      if (response.ok) {
+        const data = await response.json();
+        setRecentCustomers(data);
+      }
+    } catch (error) {
+      console.error('Error loading recent customers:', error);
     }
   };
 
@@ -123,6 +137,7 @@ function ExistingCustomer() {
         setEditMode(false);
         alert('Customer updated successfully!');
         loadCustomers(); // Refresh the customer list
+        loadRecentCustomers(); // Refresh recent customers
       } else {
         const error = await response.json();
         alert('Error updating customer: ' + error.message);
@@ -178,6 +193,7 @@ function ExistingCustomer() {
         setCustomerHistory(null);
         setSearchTerm('');
         loadCustomers();
+        loadRecentCustomers();
       } else {
         const error = await response.json();
         alert('Error deleting customer: ' + error.error);
@@ -365,8 +381,68 @@ function ExistingCustomer() {
             placeholder="Search by name, phone, email, or customer ID..."
           />
           
+          {/* Recent Customers or Search Results */}
+          {searchTerm.length < 2 && recentCustomers.length > 0 && (
+            <div style={{
+              marginTop: '15px',
+              maxHeight: '300px',
+              overflowY: 'auto'
+            }}>
+              <div style={{
+                fontSize: '14px',
+                color: '#ccc',
+                marginBottom: '10px',
+                fontStyle: 'italic'
+              }}>
+                Recent customers with profile changes:
+              </div>
+              {recentCustomers.map(customer => (
+                <div
+                  key={customer.customer_id}
+                  onClick={() => loadCustomerHistory(customer.customer_id)}
+                  style={{
+                    padding: '15px',
+                    backgroundColor: '#444',
+                    border: '1px solid #666',
+                    borderRadius: '5px',
+                    marginBottom: '10px',
+                    cursor: 'pointer',
+                    transition: 'background 0.2s'
+                  }}
+                  onMouseOver={e => e.currentTarget.style.backgroundColor = '#555'}
+                  onMouseOut={e => e.currentTarget.style.backgroundColor = '#444'}
+                >
+                  <div style={{
+                    display: 'grid',
+                    gridTemplateColumns: '2fr 1fr 1fr 1fr',
+                    gap: '15px',
+                    alignItems: 'center'
+                  }}>
+                    <div>
+                      <div style={{ fontWeight: 'bold', fontSize: '16px' }}>
+                        {customer.first_name} {customer.last_name}
+                      </div>
+                      <div style={{ color: '#ccc', fontSize: '14px' }}>
+                        ID: {customer.customer_id}
+                      </div>
+                    </div>
+                    <div style={{ color: '#ccc' }}>
+                      {customer.phone}
+                    </div>
+                    <div style={{ color: '#ccc' }}>
+                      {customer.email || 'No email'}
+                    </div>
+                    <div style={{ color: '#ccc', fontSize: '12px' }}>
+                      {customer.city && customer.state ? `${customer.city}, ${customer.state}` : 'No address'}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          
           {/* Search Results */}
-          {filteredCustomers.length > 0 && (
+          {filteredCustomers.length > 0 && searchTerm.length >= 2 && (
             <div style={{
               marginTop: '15px',
               maxHeight: '300px',

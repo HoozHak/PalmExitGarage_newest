@@ -1,6 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import logo from '../assets/PalmExitLogo.png'
+import React, { useEffect, useState } from 'react'
 import Navigation from '../components/Navigation.jsx'
 
 const API = 'http://localhost:5000/api'
@@ -10,39 +8,26 @@ const BTN = {
 }
 
 export default function Estimate(){
-  const navigate = useNavigate()
-  const [customers, setCustomers] = useState([])
-  const [vehicles, setVehicles] = useState([])
   const [parts, setParts] = useState([])
   const [labor, setLabor] = useState([])
 
-  const [customerId, setCustomerId] = useState('')
-  const [vehicleId, setVehicleId] = useState('')
   const [partRows, setPartRows] = useState([])   // {part_id, qty}
   const [laborRows, setLaborRows] = useState([]) // {labor_id, qty}
   const [taxRate, setTaxRate] = useState(0.0825) // 8.25% default; adjust for your city
   const [notes, setNotes] = useState('')
-  const [saving, setSaving] = useState(false)
 
   // load catalogs
   useEffect(() => {
     Promise.all([
-      fetch(`${API}/customers`).then(r=>r.json()),
-      fetch(`${API}/vehicles`).then(r=>r.json()),
       fetch(`${API}/parts`).then(r=>r.json()),
       fetch(`${API}/labor`).then(r=>r.json()),
-    ]).then(([c,v,p,l]) => { setCustomers(c); setVehicles(v); setParts(p); setLabor(l) })
+    ]).then(([p,l]) => { setParts(p); setLabor(l) })
     .catch(err => {
       console.error('Error loading data:', err);
-      // Set some fallback empty arrays in case API is not ready
-      setCustomers([]);
-      setVehicles([]);
       setParts([]);
       setLabor([]);
     });
   }, [])
-
-  const customerVehicles = useMemo(() => vehicles.filter(v => String(v.customer_id) === String(customerId)), [vehicles, customerId])
 
   const addPartRow = () => setPartRows([...partRows, { part_id:'', qty:1 }])
   const addLaborRow = () => setLaborRows([...laborRows, { labor_id:'', qty:1 }])
@@ -51,17 +36,17 @@ export default function Estimate(){
   const removeLaborRow = i => setLaborRows(laborRows.filter((_,idx)=>idx!==i))
 
   const cents = n => Math.round(n)
-  const sumPartsCents = useMemo(() => partRows.reduce((acc, row) => {
+  const sumPartsCents = partRows.reduce((acc, row) => {
     const p = parts.find(x => String(x.part_id) === String(row.part_id))
     const q = Number(row.qty || 0)
     return acc + (p ? cents(p.cost_cents) * q : 0)
-  }, 0), [partRows, parts])
+  }, 0)
 
-  const sumLaborCents = useMemo(() => laborRows.reduce((acc, row) => {
+  const sumLaborCents = laborRows.reduce((acc, row) => {
     const L = labor.find(x => String(x.labor_id) === String(row.labor_id))
     const q = Number(row.qty || 0)
     return acc + (L ? cents(L.labor_cost_cents) * q : 0)
-  }, 0), [laborRows, labor])
+  }, 0)
 
   const subtotalCents = sumPartsCents + sumLaborCents
   const taxCents = Math.round(subtotalCents * Number(taxRate))
@@ -70,94 +55,10 @@ export default function Estimate(){
   const money = c => `$${(c/100).toFixed(2)}`
 
   const clearForm = () => {
-    setCustomerId('')
-    setVehicleId('')
     setPartRows([])
     setLaborRows([])
     setTaxRate(0.0825)
     setNotes('')
-  }
-
-  const saveEstimate = async () => {
-    if (!customerId && customerId !== 'estimate-only') {
-      alert('Please select a customer or use "Estimate Only" option')
-      return
-    }
-    if (!vehicleId && customerId !== 'estimate-only') {
-      alert('Please select a vehicle')
-      return
-    }
-    if (partRows.length === 0 && laborRows.length === 0) {
-      alert('Please add at least one part or labor item')
-      return
-    }
-
-    setSaving(true)
-    try {
-      // Prepare parts data with cost lookup
-      const partsData = partRows.map(row => {
-        const part = parts.find(p => String(p.part_id) === String(row.part_id))
-        return {
-          part_id: row.part_id,
-          quantity: Number(row.qty),
-          cost_cents: part ? part.cost_cents : 0
-        }
-      }).filter(p => p.part_id && p.quantity > 0)
-
-      // Prepare labor data with cost lookup
-      const laborData = laborRows.map(row => {
-        const laborItem = labor.find(l => String(l.labor_id) === String(row.labor_id))
-        return {
-          labor_id: row.labor_id,
-          quantity: Number(row.qty),
-          cost_cents: laborItem ? laborItem.labor_cost_cents : 0
-        }
-      }).filter(l => l.labor_id && l.quantity > 0)
-
-      const payload = {
-        customer_id: customerId === 'estimate-only' ? null : customerId,
-        vehicle_id: customerId === 'estimate-only' ? null : vehicleId,
-        parts: partsData,
-        labor: laborData,
-        tax_rate: Number(taxRate),
-        notes: notes,
-        is_estimate: true
-      }
-
-      const response = await fetch(`${API}/work-orders`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      })
-
-      if (!response.ok) {
-        const error = await response.json()
-        throw new Error(error.error || 'Failed to save estimate')
-      }
-
-      const result = await response.json()
-      alert(`Estimate saved successfully! Work Order ID: ${result.work_order_id}`)
-      
-      // Optionally clear the form after saving
-      const shouldClear = confirm('Estimate saved! Would you like to clear the form for a new estimate?')
-      if (shouldClear) {
-        clearForm()
-      }
-    } catch (error) {
-      console.error('Error saving estimate:', error)
-      alert('Error saving estimate: ' + error.message)
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const handleCustomerChange = (value) => {
-    if (value === 'new-customer') {
-      window.open('/customer/new', '_blank', 'noopener,noreferrer')
-      return
-    }
-    setCustomerId(value)
-    setVehicleId('')
   }
 
   return (
@@ -165,39 +66,9 @@ export default function Estimate(){
       <Navigation />
       <div style={{ padding:'24px' }}>
         <div style={{display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:16}}>
-          <h1 style={{margin:0, color:YELLOW}}>Create Estimate</h1>
+          <h1 style={{margin:0, color:YELLOW}}>Quick Estimate Calculator</h1>
         </div>
-
-      {/* Customer & Vehicle */}
-      <section style={{border:'1px solid #444', borderRadius:12, padding:16, marginBottom:16}}>
-        <h2 style={{marginTop:0, color:YELLOW}}>Customer & Vehicle</h2>
-        <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:16}}>
-          <div>
-            <label style={{display:'block', marginBottom:'8px', fontWeight:'bold'}}>Customer</label>
-            <select value={customerId} onChange={e=>handleCustomerChange(e.target.value)} style={{width:'100%', background:'#111', color:YELLOW, padding:10, borderRadius:8, border:'1px solid #333'}}>
-              <option value="">Select customer…</option>
-              <option value="estimate-only" style={{fontStyle:'italic'}}>📋 Estimate Only</option>
-              <option value="new-customer" style={{fontStyle:'italic'}}>➕ Add New Customer</option>
-              <option disabled style={{color:'#666'}}>─────────────────</option>
-              {customers.map(c => (
-                <option key={c.customer_id} value={c.customer_id}>{c.first_name} {c.last_name}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label style={{display:'block', marginBottom:'8px', fontWeight:'bold'}}>Vehicle</label>
-            <select value={vehicleId} onChange={e=>setVehicleId(e.target.value)} disabled={!customerId || customerId === 'estimate-only'} style={{width:'100%', background:'#111', color:YELLOW, padding:10, borderRadius:8, border:'1px solid #333'}}>
-              <option value="">
-                {customerId === 'estimate-only' ? 'No vehicle (estimate only)' : 
-                 customerId ? 'Select vehicle…' : 'Choose customer first'}
-              </option>
-              {customerId !== 'estimate-only' && customerVehicles.map(v => (
-                <option key={v.vehicle_id} value={v.vehicle_id}>{`${v.year} ${v.make} ${v.model}`}</option>
-              ))}
-            </select>
-          </div>
-        </div>
-      </section>
+        <p style={{color:'#999', marginBottom:24, fontStyle:'italic'}}>💡 For walk-in customers requesting quick price estimates</p>
 
       {/* Parts */}
       <section style={{border:'1px solid #444', borderRadius:12, padding:16, marginBottom:16}}>
@@ -273,14 +144,7 @@ export default function Estimate(){
 
       {/* Actions */}
       <div style={{display:'flex', gap:12, flexWrap:'wrap'}}>
-        <button style={BTN} onClick={()=>window.print()}>🖨️ Print</button>
-        <button 
-          style={{...BTN, backgroundColor: saving ? '#666' : '#2a7c2a'}} 
-          onClick={saveEstimate}
-          disabled={saving}
-        >
-          {saving ? '⏳ Saving...' : '💾 Save Estimate'}
-        </button>
+        <button style={BTN} onClick={()=>window.print()}>🖨️ Print Estimate</button>
         <button 
           style={{...BTN, backgroundColor:'#c54545'}} 
           onClick={() => {
