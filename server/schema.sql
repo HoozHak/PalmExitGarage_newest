@@ -97,3 +97,39 @@ BEGIN
   END LOOP;
 END;
 $$;
+-- Preserve the printed identifier (including leading zeroes) and compare a
+-- separate, punctuation-insensitive key within each manufacturer.
+CREATE OR REPLACE FUNCTION part_key(input text) RETURNS text
+LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS $$
+  SELECT regexp_replace(upper(input), '[^A-Z0-9]', '', 'g')
+$$;
+CREATE INDEX IF NOT EXISTS parts_lookup ON parts (part_key(brand), part_key(part_number));
+CREATE TABLE IF NOT EXISTS part_references (
+  brand text NOT NULL, part_number text NOT NULL, line_code text NOT NULL,
+  unit text NOT NULL, price_cents integer NOT NULL CHECK (price_cents >= 0),
+  reviewed_on date NOT NULL, source_url text NOT NULL CHECK (source_url LIKE 'https://www.oreillyauto.com/detail/%'),
+  PRIMARY KEY (brand, part_number)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS reference_lookup ON part_references (part_key(brand),part_key(part_number));
+CREATE TABLE IF NOT EXISTS catalog_imports (
+  name text PRIMARY KEY, imported_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE parts ADD COLUMN IF NOT EXISTS aliases text[] NOT NULL DEFAULT '{}';
+ALTER TABLE parts ADD COLUMN IF NOT EXISTS unit varchar(30) NOT NULL DEFAULT 'each';
+ALTER TABLE parts ALTER COLUMN cost_paid_cents DROP NOT NULL, ALTER COLUMN cost_paid_cents DROP DEFAULT,
+  ALTER COLUMN profit_cents DROP NOT NULL, ALTER COLUMN profit_cents DROP DEFAULT;
+
+-- Snapshot the purchase cost at the time of the order. For pre-existing rows
+-- retain the cost used by the former report as of this migration.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT FROM pg_attribute WHERE attrelid='work_order_parts'::regclass
+      AND attname='unit_cost_cents' AND NOT attisdropped) THEN
+    ALTER TABLE work_order_parts ADD COLUMN unit_cost_cents integer;
+    UPDATE work_order_parts w SET unit_cost_cents=p.cost_paid_cents FROM parts p WHERE p.part_id=w.part_id;
+    ALTER TABLE work_order_parts DROP CONSTRAINT work_order_parts_part_id_fkey;
+    ALTER TABLE work_order_parts ADD CONSTRAINT work_order_parts_part_id_fkey
+      FOREIGN KEY (part_id) REFERENCES parts(part_id) ON DELETE RESTRICT;
+  END IF;
+END $$;

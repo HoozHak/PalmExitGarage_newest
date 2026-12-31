@@ -18,7 +18,7 @@ function Navigation() {
   };
 
   return (
-    <nav style={{
+    <nav className="shop-nav" style={{
       backgroundColor: '#222',
       padding: '15px 30px',
       borderBottom: '3px solid #FFD329',

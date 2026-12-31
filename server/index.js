@@ -189,136 +189,7 @@ app.post('/api/vehicles', (req, res) => {
 });
 
 // ===== PARTS =====
-// Get all parts
-app.get('/api/parts', (req, res) => {
-    const query = `
-        SELECT *,
-               CASE WHEN quantity_on_hand > 0 THEN true ELSE false END as in_stock
-        FROM parts 
-        ORDER BY category, brand, item
-    `;
-    db.query(query, (err, results) => {
-        if (err) {
-            console.error(err);
-            res.status(500).json({ error: 'Database error' });
-            return;
-        }
-        res.json(results);
-    });
-});
-
-// Add new part
-app.post('/api/parts', (req, res) => {
-    const { 
-        brand, 
-        item, 
-        part_number, 
-        cost_paid_cents,    // wholesale cost
-        cost_charged_cents, // retail cost
-        cost_cents,         // legacy field for backward compatibility
-        category, 
-        description, 
-        quantity_on_hand 
-    } = req.body;
-    
-    // Calculate profit
-    const wholesaleCost = cost_paid_cents ?? cost_cents ?? 0;
-    const retailCost = cost_charged_cents ?? cost_cents ?? 0;
-    const profit = retailCost - wholesaleCost;
-    
-    const query = `INSERT INTO parts 
-        (brand, item, part_number, cost_paid_cents, cost_charged_cents, cost_cents, profit_cents, category, description, quantity_on_hand) 
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING part_id`;
-    
-    db.query(query, [
-        brand, 
-        item, 
-        part_number, 
-        wholesaleCost,
-        retailCost,
-        retailCost,    // keep cost_cents as retail for compatibility
-        profit,
-        category, 
-        description, 
-        quantity_on_hand || 0
-    ], (err, result) => {
-        if (err) {
-            console.error(err);
-            res.status(500).json({ error: 'Database error' });
-            return;
-        }
-        res.json({ message: 'Part added successfully', part_id: result.insertId });
-    });
-});
-
-// Update part
-app.put('/api/parts/:id', (req, res) => {
-    const { 
-        brand, 
-        item, 
-        part_number, 
-        cost_paid_cents,    // wholesale cost
-        cost_charged_cents, // retail cost
-        cost_cents,         // legacy field for backward compatibility
-        category, 
-        description, 
-        quantity_on_hand 
-    } = req.body;
-    
-    // Calculate profit
-    const wholesaleCost = cost_paid_cents ?? cost_cents ?? 0;
-    const retailCost = cost_charged_cents ?? cost_cents ?? 0;
-    const profit = retailCost - wholesaleCost;
-    
-    const query = `UPDATE parts SET 
-        brand = $1, item = $2, part_number = $3, 
-        cost_paid_cents = $4, cost_charged_cents = $5, cost_cents = $6, profit_cents = $7,
-        category = $8, description = $9, quantity_on_hand = $10 
-        WHERE part_id = $11`;
-    
-    db.query(query, [
-        brand, 
-        item, 
-        part_number, 
-        wholesaleCost,
-        retailCost,
-        retailCost,    // keep cost_cents as retail for compatibility
-        profit,
-        category, 
-        description, 
-        quantity_on_hand || 0,
-        req.params.id
-    ], (err, result) => {
-        if (err) {
-            console.error(err);
-            res.status(500).json({ error: 'Database error' });
-            return;
-        }
-        if (result.affectedRows === 0) {
-            res.status(404).json({ error: 'Part not found' });
-            return;
-        }
-        res.json({ message: 'Part updated successfully' });
-    });
-});
-
-// Delete part
-app.delete('/api/parts/:id', (req, res) => {
-    const query = 'DELETE FROM parts WHERE part_id = $1';
-    
-    db.query(query, [req.params.id], (err, result) => {
-        if (err) {
-            console.error(err);
-            res.status(500).json({ error: 'Database error' });
-            return;
-        }
-        if (result.affectedRows === 0) {
-            res.status(404).json({ error: 'Part not found' });
-            return;
-        }
-        res.json({ message: 'Part deleted successfully' });
-    });
-});
+require('./catalog/routes')(app);
 
 // ===== LABOR =====
 // Get all labor items
@@ -741,8 +612,8 @@ app.post('/api/reports/generate', async (req, res) => {
                     p.part_number,
                     SUM(wop.quantity) as quantity,
                     SUM(wop.cost_cents * wop.quantity) as total_revenue,
-                    SUM(COALESCE(p.cost_paid_cents, p.cost_cents) * wop.quantity) as total_cost,
-                    SUM((wop.cost_cents - COALESCE(p.cost_paid_cents, p.cost_cents)) * wop.quantity) as profit
+                    CASE WHEN bool_and(wop.unit_cost_cents IS NOT NULL) THEN SUM(wop.unit_cost_cents * wop.quantity) END as total_cost,
+                    CASE WHEN bool_and(wop.unit_cost_cents IS NOT NULL) THEN SUM((wop.cost_cents - wop.unit_cost_cents) * wop.quantity) END as profit
                 FROM work_order_parts wop
                 JOIN parts p ON wop.part_id = p.part_id
                 JOIN work_orders wo ON wop.work_order_id = wo.work_order_id
@@ -762,8 +633,8 @@ app.post('/api/reports/generate', async (req, res) => {
             const partsSummary = partsResults.reduce((acc, item) => ({
                 total_quantity: acc.total_quantity + Number(item.quantity),
                 total_revenue: acc.total_revenue + Number(item.total_revenue),
-                total_cost: acc.total_cost + Number(item.total_cost),
-                total_profit: acc.total_profit + Number(item.profit)
+                total_cost: item.total_cost == null || acc.total_cost == null ? null : acc.total_cost + Number(item.total_cost),
+                total_profit: item.profit == null || acc.total_profit == null ? null : acc.total_profit + Number(item.profit)
             }), { total_quantity: 0, total_revenue: 0, total_cost: 0, total_profit: 0 });
             
             reports.partsReport = {
@@ -935,16 +806,16 @@ function generateReportEmailHTML(data, startDate, endDate) {
                             <td>${item.brand} - ${item.item}</td>
                             <td>${item.quantity}</td>
                             <td>${formatCurrency(item.total_revenue)}</td>
-                            <td>${formatCurrency(item.total_cost)}</td>
-                            <td>${formatCurrency(item.profit)}</td>
+                            <td>${item.total_cost == null ? 'Cost unknown' : formatCurrency(item.total_cost)}</td>
+                            <td>${item.profit == null ? 'Cost unknown' : formatCurrency(item.profit)}</td>
                         </tr>
                         `).join('')}
                         <tr class="total-row">
                             <td><strong>TOTALS</strong></td>
                             <td><strong>${data.partsReport.summary.total_quantity}</strong></td>
                             <td><strong>${formatCurrency(data.partsReport.summary.total_revenue)}</strong></td>
-                            <td><strong>${formatCurrency(data.partsReport.summary.total_cost)}</strong></td>
-                            <td><strong>${formatCurrency(data.partsReport.summary.total_profit)}</strong></td>
+                            <td><strong>${data.partsReport.summary.total_cost == null ? 'Cost unknown' : formatCurrency(data.partsReport.summary.total_cost)}</strong></td>
+                            <td><strong>${data.partsReport.summary.total_profit == null ? 'Cost unknown' : formatCurrency(data.partsReport.summary.total_profit)}</strong></td>
                         </tr>
                     </table>
                 </div>
@@ -1173,7 +1044,7 @@ app.post('/api/work-orders', async (req, res) => {
             const id = result.rows[0].work_order_id;
             if (current_mileage != null && current_mileage !== '') await client.query('UPDATE vehicles SET mileage=$1 WHERE vehicle_id=$2',[current_mileage,vehicle_id]);
             for (const part of parts) {
-                await client.query('INSERT INTO work_order_parts (work_order_id,part_id,quantity,cost_cents) VALUES ($1,$2,$3,$4)',[id,part.part_id,part.quantity,part.cost_cents]);
+                await client.query('INSERT INTO work_order_parts (work_order_id,part_id,quantity,cost_cents,unit_cost_cents) VALUES ($1,$2,$3,$4,(SELECT cost_paid_cents FROM parts WHERE part_id=$2::integer))',[id,part.part_id,part.quantity,part.cost_cents]);
             }
             for (const item of labor) {
                 await client.query('INSERT INTO work_order_labor (work_order_id,labor_id,quantity,cost_cents) VALUES ($1,$2,$3,$4)',[id,item.labor_id,item.quantity,item.cost_cents]);

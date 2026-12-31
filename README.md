@@ -48,7 +48,7 @@ npm run seed-labor --prefix server
 npm run seed-parts --prefix server
 ```
 
-The vehicle seed is safe to repeat. Labor and parts seeds skip existing matching entries. They are example catalogs, so confirm pricing, wholesale cost and inventory before using them for actual customer billing.
+Vehicle and labor seeds skip existing matches. The [parts catalog](PARTS.md) loads once during migration. The seed-parts command runs the same migration and will not reset an initialized catalog. Check prices, fit and stock before billing.
 
 ## Sales tax for ordinary repairs
 

@@ -214,16 +214,16 @@ function Reports() {
               <td>${item.brand} - ${item.item}</td>
               <td>${item.quantity}</td>
               <td>${formatCurrency(item.total_revenue)}</td>
-              <td>${formatCurrency(item.total_cost)}</td>
-              <td>${formatCurrency(item.profit)}</td>
+              <td>${item.total_cost == null ? 'Cost unknown' : formatCurrency(item.total_cost)}</td>
+              <td>${item.profit == null ? 'Cost unknown' : formatCurrency(item.profit)}</td>
             </tr>
             `).join('')}
             <tr class="total-row">
               <td><strong>TOTALS</strong></td>
               <td><strong>${data.partsReport.summary.total_quantity}</strong></td>
               <td><strong>${formatCurrency(data.partsReport.summary.total_revenue)}</strong></td>
-              <td><strong>${formatCurrency(data.partsReport.summary.total_cost)}</strong></td>
-              <td><strong>${formatCurrency(data.partsReport.summary.total_profit)}</strong></td>
+              <td><strong>${data.partsReport.summary.total_cost == null ? 'Cost unknown' : formatCurrency(data.partsReport.summary.total_cost)}</strong></td>
+              <td><strong>${data.partsReport.summary.total_profit == null ? 'Cost unknown' : formatCurrency(data.partsReport.summary.total_profit)}</strong></td>
             </tr>
           </table>
         </div>

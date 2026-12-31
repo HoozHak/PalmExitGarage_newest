@@ -16,7 +16,7 @@
     "test": "node --test tests/*.test.js",
     "seed-vehicles": "node seed_comprehensive_vehicles.js",
     "seed-labor": "node seed_labor_services.js",
-    "seed-parts": "node seed_autozone_parts.js"
+    "seed-parts": "node migrate.js"
   },
   "dependencies": {
     "dotenv": "^16.0.3",

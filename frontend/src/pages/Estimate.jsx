@@ -1,3 +1,4 @@
+import PartPicker from '../components/PartPicker.jsx'
 import { useSalesTax, partsTax } from '../utils/useSalesTax.js'
 import SalesTaxNote from '../components/SalesTaxNote.jsx'
 import React, { useEffect, useState } from 'react'
@@ -80,14 +81,8 @@ export default function Estimate(){
         {partRows.length === 0 && <div style={{opacity:0.7, marginTop:8}}>No parts yet.</div>}
         {partRows.map((row, i) => (
           <div key={i} style={{display:'grid', gridTemplateColumns:'2fr 1fr 1fr', gap:12, marginTop:12}}>
-            <select value={row.part_id} onChange={e=>{
-              const next=[...partRows]; next[i]={...row, part_id:e.target.value}; setPartRows(next)
-            }} style={{width:'100%', background:'#111', color:YELLOW, padding:10, borderRadius:8, border:'1px solid #333'}}>
-              <option value="">Select part…</option>
-              {parts.map(p => (
-                <option key={p.part_id} value={p.part_id}>{`${p.brand} • ${p.item} (${money(p.cost_cents)})`}</option>
-              ))}
-            </select>
+            <PartPicker parts={parts} value={row.part_id}
+              onChange={id=>setPartRows(rows=>rows.map((part,index)=>index===i?{...part,part_id:id}:part))} />
             <input type="number" min="1" value={row.qty} onChange={e=>{
               const next=[...partRows]; next[i]={...row, qty:e.target.value}; setPartRows(next)
             }} style={{background:'#111', color:YELLOW, padding:10, borderRadius:8, border:'1px solid #333'}}/>

@@ -1,0 +1,54 @@
+.catalog {scroll-margin-top:110px;color:#eee;background:#1b1d21;border:1px solid #383a40;padding:20px;border-radius:14px;font:16px/1.4 "Segoe UI",Arial,sans-serif}
+.catalog *,.part-picker * {box-sizing:border-box}
+.catalog .part-tools,.part-picker .picked {display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.catalog .part-tools input {flex:1 1 300px}
+.catalog input,.catalog select,.catalog button,.part-picker input,.part-picker select,.part-picker button {font:inherit;color:#fff;background:#111316;border:1px solid #60636b;padding:11px 13px;border-radius:8px;min-width:0}
+.catalog input::placeholder,.part-picker input::placeholder {color:#b8bbc1}
+.catalog button,.part-picker button {font-weight:700;cursor:pointer;color:#ffd329}
+.catalog button:hover,.part-picker button:hover {border-color:#ffd329}
+.catalog .primary {background:#ffd329;color:#111;border-color:#ffd329}
+.catalog .danger {margin-left:auto;color:#ffabab}
+.catalog p,.catalog small,.part-picker small {color:#bcc1cb}
+.catalog p {font-size:15px}
+.catalog a,.catalog h2,.catalog b,.catalog [role=status] {color:#ffda47}
+.catalog [role=alert] {color:#ffadad}
+.catalog small,.part-picker small {display:block;font-size:14px;margin-top:4px}
+.catalog .part-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,325px),1fr));gap:16px}
+.catalog label {display:grid;gap:6px;font-weight:600}
+.catalog label input {font-weight:400}
+.parts-scroll {overflow:auto;max-height:62vh}
+.catalog table {border-collapse:separate;border-spacing:0;width:100%;text-align:left;min-width:840px}
+.catalog th,.catalog td {border-bottom:1px solid #3a3d42;padding:13px 12px;overflow-wrap:anywhere;max-width:240px}
+.catalog th {position:sticky;top:0;background:#303339;color:#eee;font-size:15px;white-space:nowrap}
+.catalog tbody tr:hover {background:#25282c}
+.catalog td:nth-child(5) small {white-space:nowrap}
+.part-picker {min-width:0;font-size:15px}
+.part-picker select,.part-picker input {display:block;width:100%}
+.part-picker select {margin-top:5px;color:#ffda47}
+.part-picker .picked {justify-content:space-between;overflow-wrap:anywhere}
+@media print {.part-picker button,.part-picker input {display:none}.part-picker .picked,.part-picker small {color:#111}}
+
+@media print {.part-stock {display:none}}
+@media(max-width:1060px){
+  .shop-nav>div:last-child {display:none!important}
+  .shop-nav {gap:6px!important;padding:8px!important;flex-wrap:wrap}
+  .shop-nav>div:nth-child(2) {flex-wrap:wrap}
+  .shop-nav button {font-size:15px!important;padding:9px!important}
+}
+@media(max-width:900px){
+  .catalog {padding:12px;scroll-margin-top:170px}
+  .stock-tabs {flex-wrap:wrap}
+  .stock-tabs button {min-width:140px;padding:12px 6px!important;font-size:16px!important}
+  .parts-scroll {max-height:none}
+  .catalog table,.catalog tbody {display:block;min-width:0}
+  .catalog thead {position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+  .catalog tbody tr {display:grid;grid-template-columns:1fr 1fr;border:1px solid #464951;border-radius:10px;margin-bottom:14px}
+  .catalog td {max-width:none;padding:10px}
+  .catalog td[data-label]::before {display:block;content:attr(data-label);font-size:13px;color:#ccc;margin-bottom:5px}
+  .catalog td:last-child {grid-column:1/-1;border-bottom:none}
+  .catalog td button {width:100%}
+}
+@media(max-width:600px){
+  .shop-nav>div:first-child {display:none!important}
+  .catalog .part-tools>* {width:100%}
+}

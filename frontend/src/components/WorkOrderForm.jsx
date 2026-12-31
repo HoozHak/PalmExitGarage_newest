@@ -1,3 +1,4 @@
+import PartPicker from '../components/PartPicker.jsx'
 import { useSalesTax, partsTax } from '../utils/useSalesTax.js'
 import SalesTaxNote from '../components/SalesTaxNote.jsx'
 import React, { useState, useEffect } from 'react';
@@ -204,7 +205,7 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
       newErrors.vehicle_id = 'Vehicle is required';
     }
 
-    if (!workOrder.current_mileage || workOrder.current_mileage.trim() === '') {
+    if (!workOrder.current_mileage || String(workOrder.current_mileage).trim() === '') {
       newErrors.current_mileage = 'Current mileage is required';
     } else if (isNaN(parseInt(workOrder.current_mileage))) {
       newErrors.current_mileage = 'Mileage must be a number';
@@ -521,25 +522,8 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
             marginBottom: '10px',
             alignItems: 'center'
           }}>
-            <select
-              value={selectedPart.part_id}
-              onChange={(e) => updatePartRow(index, 'part_id', e.target.value)}
-              style={{
-                padding: '10px',
-                borderRadius: '5px',
-                border: '1px solid #666',
-                backgroundColor: '#333',
-                color: '#FFD329',
-                fontSize: '14px'
-              }}
-            >
-              <option value="">Select Part...</option>
-              {parts.map(part => (
-                <option key={part.part_id} value={part.part_id}>
-                  {part.brand} - {part.item} ({formatCurrency(part.cost_cents)})
-                </option>
-              ))}
-            </select>
+            <PartPicker parts={parts} value={selectedPart.part_id}
+              onChange={id=>updatePartRow(index,'part_id',id)} />
 
             <input
               type="number"
