@@ -42,7 +42,7 @@ function Navigation() {
       >
         <img 
           src="/logo.svg" 
-          alt="D.H. Motorworks" 
+          alt="DH MotorWorks"
           style={{ 
             height: '50px',
             width: 'auto'

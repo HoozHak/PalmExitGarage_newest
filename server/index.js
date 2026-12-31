@@ -21,7 +21,7 @@ app.get('/api/health', async (req, res) => {
 });
 app.use(privateShopAccess);
 app.use(express.json({ limit: '2mb' }));
-app.get('/api', (req, res) => res.json({ message: 'PalmExitGarage API' }));
+app.get('/api', (req, res) => res.json({ message: 'DH MotorWorks API' }));
 
 // ===== CUSTOMERS =====
 // Get all customers
@@ -1730,7 +1730,7 @@ async function startServer() {
     const catalog = await db.pool.query('SELECT 1 FROM vehicle_reference LIMIT 1');
     if (!catalog.rowCount) await require('./seed_comprehensive_vehicles')();
     await emailService.autoLoadConfiguration();
-    return app.listen(port, '0.0.0.0', () => console.log('PalmExitGarage listening on port ' + port));
+    return app.listen(port, '0.0.0.0', () => console.log('DH MotorWorks listening on port ' + port));
 }
 if (require.main === module) startServer().catch(error => {
     console.error('Startup failed:',error.message);

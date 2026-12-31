@@ -1,6 +1,6 @@
-# PalmExitGarage / D.H. Motorworks
+# DH MotorWorks
 
-A private shop management application built with PostgreSQL, Express, React and Node.js (PERN). The existing D.H. Motorworks branding and React screens are retained.
+A private shop management application built with PostgreSQL, Express, React and Node.js (PERN). The existing DH MotorWorks branding and React screens are retained.
 
 ## Architecture
 
@@ -52,7 +52,7 @@ The vehicle seed is safe to repeat. Labor and parts seeds skip existing matching
 
 ## Neon database
 
-1. Sign into https://console.neon.tech and create a dedicated project/database for PalmExitGarage.
+1. Sign into https://console.neon.tech and create a dedicated project/database for DH MotorWorks.
 2. Select Connect and copy the pooled PostgreSQL connection URL. Keep it private and use the server environment only.
 3. Set `DATABASE_URL` in Render to that URL. The backend validates PostgreSQL URLs and requires verified TLS for Neon.
 4. The backend applies `server/schema.sql` and seeds the vehicle reference catalog on its first startup.

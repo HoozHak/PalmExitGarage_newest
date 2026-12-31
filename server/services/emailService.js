@@ -10,7 +10,7 @@ class EmailService {
   // Auto-load configuration on startup (if exists)
   async autoLoadConfiguration() {
     if (process.env.RESEND_API_KEY && process.env.SHOP_EMAIL) {
-      this.shopName = process.env.SHOP_NAME || 'D.H. Motorworks';
+      this.shopName = process.env.SHOP_NAME || 'DH MotorWorks';
       this.shopEmail = process.env.SHOP_EMAIL;
       this.transporter = {
         sendMail: async ({from,to,subject,html}) => {
@@ -34,7 +34,7 @@ class EmailService {
       const savedConfig = await configStore.loadEmailConfig();
       if (savedConfig && savedConfig.email) {
         this.shopEmail = savedConfig.email;
-        this.shopName = savedConfig.shopName || "D.H. Motorworks";
+        this.shopName = savedConfig.shopName || "DH MotorWorks";
         this.hasSavedConfig = true;
         
         // Try to load saved password
@@ -78,7 +78,7 @@ class EmailService {
       
       this.isConfigured = true;
       this.shopEmail = emailConfig.email;
-      this.shopName = emailConfig.shopName || "D.H. Motorworks";
+      this.shopName = emailConfig.shopName || "DH MotorWorks";
       this.hasSavedConfig = true;
       
       // Save configuration to persistent storage (including encrypted password)

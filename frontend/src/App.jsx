@@ -35,7 +35,7 @@ function Home(){
       <header style={{ marginBottom: '40px', textAlign: 'center' }}>
         <img 
           src="/logo.svg" 
-          alt="D.H. Motorworks" 
+          alt="DH MotorWorks"
           style={{ 
             maxWidth: '340px', 
             maxHeight: '120px',

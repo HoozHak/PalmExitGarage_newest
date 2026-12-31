@@ -424,7 +424,7 @@ Type "DELETE" to confirm:`;
       <head>
           <meta charset="UTF-8">
           <meta name="viewport" content="width=device-width, initial-scale=1.0">
-          <title>Gmail SMTP Setup Guide - PalmExitGarage</title>
+          <title>Gmail SMTP Setup Guide - DH MotorWorks</title>
           <style>
               body {
                   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
@@ -548,7 +548,7 @@ Type "DELETE" to confirm:`;
           <div class="container">
               <div class="header">
                   <h1>📧 Gmail SMTP Setup Guide</h1>
-                  <p>Complete Step-by-Step Instructions for PalmExitGarage Email Integration</p>
+                  <p>Complete Step-by-Step Instructions for DH MotorWorks Email Integration</p>
               </div>
 
               <div class="warning">
@@ -616,7 +616,7 @@ Type "DELETE" to confirm:`;
                   <ul>
                       <li>In the "Select app" dropdown, choose <span class="highlight">"Mail"</span></li>
                       <li>In the "Select device" dropdown, choose <span class="highlight">"Other (custom name)"</span></li>
-                      <li>Type: <span class="code">PalmExitGarage</span> as the device name</li>
+                      <li>Type: <span class="code">DH MotorWorks</span> as the device name</li>
                       <li>Click <span class="highlight">"Generate"</span></li>
                   </ul>
                   <div class="screenshot-placeholder">
@@ -634,7 +634,7 @@ Type "DELETE" to confirm:`;
                       <li>Google will show a <span class="highlight">16-character password</span> (with spaces)</li>
                       <li>Example format: <span class="code">abcd efgh ijkl mnop</span></li>
                       <li><strong>Copy this entire password</strong> (including spaces)</li>
-                      <li>Keep this window open until you've configured PalmExitGarage</li>
+                      <li>Keep this window open until you've configured DH MotorWorks</li>
                   </ul>
                   <div class="warning">
                       <strong>⚠️ Important:</strong> This password will only be shown once! 
@@ -646,9 +646,9 @@ Type "DELETE" to confirm:`;
               <div class="step">
                   <div style="display: flex; align-items: center; margin-bottom: 15px;">
                       <div class="step-number">6</div>
-                      <div class="step-title">Configure PalmExitGarage</div>
+                      <div class="step-title">Configure DH MotorWorks</div>
                   </div>
-                  <p>Return to PalmExitGarage Email Settings:</p>
+                  <p>Return to DH MotorWorks Email Settings:</p>
                   <ul>
                       <li><strong>Gmail Address:</strong> Enter your full Gmail address (example@gmail.com)</li>
                       <li><strong>Shop Name:</strong> Enter your shop name (appears in emails)</li>
@@ -706,7 +706,7 @@ Type "DELETE" to confirm:`;
 
                   <h3>Need to change email accounts?</h3>
                   <ul>
-                      <li>✅ Use "Delete Email Configuration" button in PalmExitGarage</li>
+                      <li>✅ Use "Delete Email Configuration" button in DH MotorWorks</li>
                       <li>✅ Follow this guide again with your new Gmail account</li>
                   </ul>
               </div>
@@ -715,7 +715,7 @@ Type "DELETE" to confirm:`;
               <div class="warning">
                   <h3>🔒 Security & Privacy Notes</h3>
                   <ul>
-                      <li><strong>App Password Storage:</strong> PalmExitGarage encrypts and stores your App Password locally</li>
+                      <li><strong>App Password Storage:</strong> DH MotorWorks encrypts and stores your App Password locally</li>
                       <li><strong>Email Limits:</strong> Gmail allows 500 emails per day for free</li>
                       <li><strong>Revoke Access:</strong> You can revoke the App Password anytime in Google Account settings</li>
                       <li><strong>Regular Password:</strong> Never use your regular Gmail password - only use App Passwords</li>
@@ -725,7 +725,7 @@ Type "DELETE" to confirm:`;
               <div style="text-align: center; margin-top: 40px; padding: 20px; background: #f8f9fa; border-radius: 8px;">
                   <h3>✅ Setup Complete!</h3>
                   <p>Your Gmail SMTP is now ready to send professional work order receipts to your customers automatically.</p>
-                  <p>Return to PalmExitGarage to test your configuration.</p>
+                  <p>Return to DH MotorWorks to test your configuration.</p>
               </div>
           </div>
 

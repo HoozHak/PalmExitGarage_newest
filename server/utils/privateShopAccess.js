@@ -10,7 +10,7 @@ function privateShopAccess(req, res, next) {
   const expected = Buffer.from('Basic ' + Buffer.from(username + ':' + password).toString('base64'));
   const actual = Buffer.from(req.headers.authorization || '');
   if (actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) {
-    res.set('WWW-Authenticate', 'Basic realm="D.H. Motorworks", charset="UTF-8"');
+    res.set('WWW-Authenticate', 'Basic realm="DH MotorWorks", charset="UTF-8"');
     return res.status(401).send('Shop login required');
   }
   res.set('Cache-Control', 'no-store');
