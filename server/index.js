@@ -1083,6 +1083,27 @@ app.post(['/api/database/backup','/api/database/restore'], (req,res) =>
 
 // ===== WORK ORDERS =====
 // Get all work orders
+app.get('/api/dashboard', async (req, res) => {
+    const zone = req.query.zone || 'America/Los_Angeles';
+    try {
+        if (typeof zone !== 'string') throw new RangeError();
+        new Intl.DateTimeFormat('en-US', { timeZone: zone });
+    } catch {
+        return res.status(400).json({ error: 'Invalid time zone' });
+    }
+    try {
+        const { rows } = await db.pool.query(`
+            SELECT count(*) FILTER (WHERE status IN ('approved','in_progress')) AS open,
+                   count(*) FILTER (WHERE status='estimate') AS pending,
+                   count(*) FILTER (WHERE status='completed' AND
+                       (completed_at AT TIME ZONE $1)::date = (now() AT TIME ZONE $1)::date) AS finished
+            FROM work_orders`, [zone]);
+        res.json(rows[0]);
+    } catch {
+        res.status(500).json({ error: 'Unable to load the shop overview' });
+    }
+});
+
 app.get('/api/work-orders', (req, res) => {
     const query = `
         SELECT wo.*, 
@@ -1270,7 +1291,9 @@ app.put('/api/work-orders/:id/status', async (req,res) => {
                 throw Object.assign(new Error('Work order must be Approved first'),{status:400});
             const shouldDeduct=status==='approved' && !current.inventory_deducted;
             if(shouldDeduct) await deductInventory(client,req.params.id);
-            await client.query('UPDATE work_orders SET status=$1,inventory_deducted=$2 WHERE work_order_id=$3',[status,current.inventory_deducted || shouldDeduct,req.params.id]);
+            await client.query(`UPDATE work_orders SET status=$1::varchar, inventory_deducted=$2,
+                completed_at=CASE WHEN $1::varchar='completed' THEN coalesce(completed_at,now()) ELSE NULL END
+                WHERE work_order_id=$3`,[status,current.inventory_deducted || shouldDeduct,req.params.id]);
             return current.inventory_deducted || shouldDeduct;
         });
         res.json({message:'Work order status updated',work_order_id:req.params.id,status:req.body.status,inventory_deducted:deducted});
@@ -1290,7 +1313,7 @@ app.put('/api/work-orders/:id/signature', async (req, res) => {
             const {rows}=await client.query('SELECT inventory_deducted FROM work_orders WHERE work_order_id=$1 FOR UPDATE',[workOrderId]);
             if(!rows.length) throw Object.assign(new Error('Work order not found'),{status:404});
             if(!rows[0].inventory_deducted) await deductInventory(client,workOrderId);
-            await client.query('UPDATE work_orders SET signature_data=$1,customer_signature_name=$2,signature_type=$3,status=$4,signed_date=$5,inventory_deducted=true WHERE work_order_id=$6',
+            await client.query('UPDATE work_orders SET signature_data=$1,customer_signature_name=$2,signature_type=$3,status=$4,signed_date=$5,inventory_deducted=true,completed_at=NULL WHERE work_order_id=$6',
                 [signature_data,customer_signature_name,signature_type,status,signed_date || new Date().toISOString(),workOrderId]);
         });
     } catch(error) { return res.status(error.status || 500).json({error:error.status ? error.message : 'Unable to save signature'}); }

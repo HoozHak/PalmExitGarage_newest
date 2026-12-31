@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { loadTimeSettings } from '../utils/timeSettings.js';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import Navigation from '../components/Navigation.jsx';
 import WorkOrderDetail from '../components/WorkOrderDetail.jsx';
 
@@ -10,7 +11,8 @@ function WorkOrderManagement() {
   const [workOrders, setWorkOrders] = useState([]);
   const [filteredWorkOrders, setFilteredWorkOrders] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
+  const [params] = useSearchParams();
+  const [statusFilter, setStatusFilter] = useState(params.get('status') || '');
   const [selectedWorkOrder, setSelectedWorkOrder] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -26,7 +28,13 @@ function WorkOrderManagement() {
     let filtered = workOrders;
 
     // Filter by status
-    if (statusFilter && statusFilter !== 'all') {
+    if (statusFilter === 'open') {
+      filtered = filtered.filter(wo => ['Approved','Started'].includes(wo.status));
+    } else if (statusFilter === 'today') {
+      const date = new Intl.DateTimeFormat('en-US', {timeZone: loadTimeSettings().timezone});
+      const today = date.format(new Date());
+      filtered = filtered.filter(wo => wo.status === 'Complete' && wo.completed_at && date.format(new Date(wo.completed_at)) === today);
+    } else if (statusFilter && statusFilter !== 'all') {
       filtered = filtered.filter(wo => wo.status === statusFilter);
     }
 
@@ -380,6 +388,8 @@ function WorkOrderManagement() {
                 }}
               >
                 <option value="">All Statuses</option>
+                <option value="open">Open Jobs</option>
+                <option value="today">Completed Today</option>
                 <option value="Estimate">Estimate</option>
                 <option value="Approved">Approved</option>
                 <option value="Started">Started</option>

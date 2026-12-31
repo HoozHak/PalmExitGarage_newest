@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import Navigation from './Navigation.jsx';
 import WorkOrderForm from './WorkOrderForm.jsx';
 import WorkOrderDetail from './WorkOrderDetail.jsx';
@@ -8,6 +8,8 @@ const API_BASE = '/api';
 
 function ExistingCustomer() {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const customerId = params.get('id');
   const [searchTerm, setSearchTerm] = useState('');
   const [customers, setCustomers] = useState([]);
   const [filteredCustomers, setFilteredCustomers] = useState([]);
@@ -28,6 +30,7 @@ function ExistingCustomer() {
   useEffect(() => {
     loadCustomers();
     loadRecentCustomers();
+    if (customerId && /^\d+$/.test(customerId)) loadCustomerHistory(customerId);
   }, []);
 
   useEffect(() => {
@@ -353,10 +356,14 @@ function ExistingCustomer() {
             color: '#FFD329',
             margin: 0
           }}>
-            Existing Customers
+            Customers
           </h2>
         </div>
 
+        <button type="button" onClick={() => navigate('/customer/new')}
+          style={{ background:'#FFD329', color:'#161616', padding:'14px 20px', border:0, borderRadius:8, fontSize:17, fontWeight:700, cursor:'pointer', marginBottom:20 }}>
+          + New Customer
+        </button>
         {/* Search Bar */}
         <div style={{
           backgroundColor: '#333',
