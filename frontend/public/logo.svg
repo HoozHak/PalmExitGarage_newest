@@ -1,0 +1,57 @@
+<svg width="340" height="120" viewBox="0 0 340 120" xmlns="http://www.w3.org/2000/svg">
+  <!-- Background -->
+  <rect width="340" height="120" fill="#1a1a1a" rx="8"/>
+  
+  <!-- Gear Icon on Left -->
+  <g transform="translate(50, 60)">
+    <!-- Main gear body -->
+    <circle cx="0" cy="0" r="28" fill="#FFD700"/>
+    
+    <!-- Gear teeth (8 teeth) -->
+    <rect x="-3" y="-35" width="6" height="10" fill="#FFD700" rx="1"/>
+    <rect x="-3" y="25" width="6" height="10" fill="#FFD700" rx="1"/>
+    <rect x="25" y="-3" width="10" height="6" fill="#FFD700" rx="1"/>
+    <rect x="-35" y="-3" width="10" height="6" fill="#FFD700" rx="1"/>
+    
+    <g transform="rotate(45)">
+      <rect x="-3" y="-35" width="6" height="10" fill="#FFD700" rx="1"/>
+      <rect x="-3" y="25" width="6" height="10" fill="#FFD700" rx="1"/>
+      <rect x="25" y="-3" width="10" height="6" fill="#FFD700" rx="1"/>
+      <rect x="-35" y="-3" width="10" height="6" fill="#FFD700" rx="1"/>
+    </g>
+    
+    <!-- Center hole -->
+    <circle cx="0" cy="0" r="12" fill="#1a1a1a"/>
+  </g>
+  
+  <!-- Wrench crossing the gear -->
+  <g transform="translate(50, 60) rotate(-35)">
+    <!-- Wrench handle -->
+    <rect x="-3" y="-15" width="6" height="50" fill="#FFD700" rx="2"/>
+    <!-- Wrench head -->
+    <circle cx="0" cy="-20" r="8" fill="none" stroke="#FFD700" stroke-width="4"/>
+    <!-- Wrench jaw -->
+    <rect x="-10" y="30" width="20" height="5" fill="#FFD700" rx="1"/>
+  </g>
+  
+  <!-- Text -->
+  <g>
+    <!-- D.H. -->
+    <text x="95" y="48" font-family="Arial Black, Impact, sans-serif" font-size="32" font-weight="900" fill="#FFD700" letter-spacing="3">
+      D.H.
+    </text>
+    
+    <!-- MOTORWORKS -->
+    <text x="95" y="75" font-family="Arial, sans-serif" font-size="26" font-weight="bold" fill="#FFD700" letter-spacing="4">
+      MOTORWORKS
+    </text>
+    
+    <!-- on Kendall -->
+    <text x="95" y="100" font-family="Arial, sans-serif" font-size="14" font-weight="normal" fill="#FFD700" font-style="italic" letter-spacing="0.5">
+      on Kendall
+    </text>
+  </g>
+  
+  <!-- Accent line -->
+  <line x1="95" y1="54" x2="280" y2="54" stroke="#FFD700" stroke-width="1.5"/>
+</svg>

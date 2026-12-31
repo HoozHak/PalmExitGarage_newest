@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import Navigation from '../components/Navigation.jsx';
 import WorkOrderDetail from '../components/WorkOrderDetail.jsx';
 
-const API_BASE = 'http://localhost:5000/api';
+const API_BASE = '/api';
 
 function WorkOrderManagement() {
   const navigate = useNavigate();

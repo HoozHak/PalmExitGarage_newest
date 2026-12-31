@@ -1,0 +1,12 @@
+{
+  "name": "palmexitgarage",
+  "version": "2.0.0",
+  "private": true,
+  "engines": {"node": "22.x || 24.x"},
+  "scripts": {
+    "build": "npm ci --prefix server --omit=dev && npm ci --prefix frontend --include=dev && npm run build --prefix frontend",
+    "start": "npm start --prefix server",
+    "migrate": "npm run migrate --prefix server",
+    "test": "npm test --prefix server"
+  }
+}

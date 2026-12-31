@@ -1,14 +1,14 @@
 {
-  "name": "palmexitgarage-frontend",
-  "description": "Professional Auto Repair Shop Management System - Frontend with Database Management",
+  "name": "dhmotorworks-frontend",
+  "description": "D.H. Motorworks - Professional Auto Repair Shop Management System - Frontend",
   "private": true,
-  "version": "1.1.0",
+  "version": "2.0.0",
   "type": "module",
   "license": "MIT",
   "author": "Coty O'Dea (GitHub: HoozHak)",
   "repository": {
     "type": "git",
-    "url": "https://github.com/HoozHak/PalmExitGarage.git"
+    "url": "https://github.com/HoozHak/DHMotorworks.git"
   },
   "scripts": {
     "dev": "vite",

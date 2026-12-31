@@ -1,6 +1,5 @@
 import React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import logo from '../assets/PalmExitLogo.png';
 
 function Navigation() {
   const navigate = useNavigate();
@@ -42,28 +41,13 @@ function Navigation() {
         }}
       >
         <img 
-          src={logo} 
-          alt="Palm Exit Garage" 
+          src="/logo.svg" 
+          alt="D.H. Motorworks" 
           style={{ 
             height: '50px',
-            width: 'auto',
-            marginRight: '15px'
+            width: 'auto'
           }} 
-          onError={(e) => {
-            // Fallback if image doesn't load
-            e.target.style.display = 'none';
-            e.target.nextSibling.style.display = 'block';
-          }}
         />
-        <div style={{ 
-          fontSize: '24px', 
-          fontWeight: 'bold', 
-          color: '#FFD329',
-          fontFamily: 'Arial, sans-serif',
-          display: 'none' // Hidden by default, shown if image fails
-        }}>
-          🏁 PalmExitGarage 🔧
-        </div>
       </div>
 
       {/* Navigation Tabs */}

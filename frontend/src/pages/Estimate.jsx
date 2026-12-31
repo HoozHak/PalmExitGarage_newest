@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import Navigation from '../components/Navigation.jsx'
 
-const API = 'http://localhost:5000/api'
+const API = '/api'
 const YELLOW = '#FFD329'
 const BTN = {
   backgroundColor:'#333', color:YELLOW, padding:'10px 14px', border:'none', borderRadius:8, fontWeight:'bold', cursor:'pointer'

@@ -1,44 +1,27 @@
 const express = require('express');
-const mysql = require('mysql2');
-const cors = require('cors');
 const fs = require('fs');
 const path = require('path');
-const os = require('os');
-const dbConfig = require('./config/database');
+const db = require('./config/database');
+const { migrate } = require('./migrate');
+const privateShopAccess = require('./utils/privateShopAccess');
 const emailService = require('./services/emailService');
 const configStore = require('./utils/configStore');
 require('dotenv').config();
 
 const app = express();
-let port = process.env.PORT || 5000;
-
-// Middleware
-app.use(cors());
-app.use(express.json());
-
-// Database connection
-const db = mysql.createConnection({
-    host: dbConfig.host,
-    port: dbConfig.port,
-    user: dbConfig.user,
-    password: dbConfig.password,
-    database: dbConfig.database,
-    connectTimeout: dbConfig.connectTimeout
-});
-
-// Test database connection
-db.connect((err) => {
-    if (err) {
-        console.error('Database connection failed:', err.message);
-        return;
+const port = Number(process.env.PORT || 5000);
+app.set('trust proxy', 1);
+app.get('/api/health', async (req, res) => {
+    try {
+        await db.pool.query('SELECT 1 FROM customers LIMIT 1');
+        res.json({ status: 'ok', database: 'postgresql' });
+    } catch {
+        res.status(503).json({ status: 'unavailable' });
     }
-    console.log('Connected to MySQL database');
 });
-
-// Routes
-app.get('/', (req, res) => {
-    res.json({ message: 'PalmExitGarage API - Professional Auto Repair Services' });
-});
+app.use(privateShopAccess);
+app.use(express.json({ limit: '2mb' }));
+app.get('/api', (req, res) => res.json({ message: 'PalmExitGarage API' }));
 
 // ===== CUSTOMERS =====
 // Get all customers
@@ -72,9 +55,37 @@ app.get('/api/customers/recent/updated', (req, res) => {
     });
 });
 
+app.get('/api/customers/search', (req, res) => {
+    const { query } = req.query;
+    if (!query || query.length < 2) {
+        res.json([]);
+        return;
+    }
+    
+    const searchQuery = `
+        SELECT customer_id, first_name, last_name, phone, email 
+        FROM customers 
+        WHERE first_name ILIKE $1 OR last_name ILIKE $2 OR phone ILIKE $3 OR email ILIKE $4
+        ORDER BY last_name, first_name 
+        LIMIT 20
+    `;
+    
+    const searchTerm = `%${query}%`;
+    db.query(searchQuery, [searchTerm, searchTerm, searchTerm, searchTerm], (err, results) => {
+        if (err) {
+            console.error(err);
+            res.status(500).json({ error: 'Database error' });
+            return;
+        }
+        res.json(results);
+    });
+});
+
+// Search parts
+
 // Get single customer
 app.get('/api/customers/:id', (req, res) => {
-    const query = 'SELECT * FROM customers WHERE customer_id = ?';
+    const query = 'SELECT * FROM customers WHERE customer_id = $1';
     db.query(query, [req.params.id], (err, results) => {
         if (err) {
             console.error(err);
@@ -118,7 +129,7 @@ app.post('/api/customers', (req, res) => {
         return;
     }
     
-    const query = 'INSERT INTO customers (first_name, last_name, email, phone, address, city, state, zip_code) VALUES (?, ?, ?, ?, ?, ?, ?, ?)';
+    const query = 'INSERT INTO customers (first_name, last_name, email, phone, address, city, state, zip_code) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING customer_id';
     
     db.query(query, [first_name.trim(), last_name.trim(), email.trim(), phone.trim(), address?.trim(), city?.trim(), state?.trim(), zip_code?.trim()], (err, result) => {
         if (err) {
@@ -151,7 +162,7 @@ app.get('/api/vehicles', (req, res) => {
 
 // Get vehicles by customer
 app.get('/api/customers/:customerId/vehicles', (req, res) => {
-    const query = 'SELECT * FROM vehicles WHERE customer_id = ? ORDER BY year DESC';
+    const query = 'SELECT * FROM vehicles WHERE customer_id = $1 ORDER BY year DESC';
     db.query(query, [req.params.customerId], (err, results) => {
         if (err) {
             console.error(err);
@@ -165,7 +176,7 @@ app.get('/api/customers/:customerId/vehicles', (req, res) => {
 // Add new vehicle
 app.post('/api/vehicles', (req, res) => {
     const { customer_id, year, make, model, vin, license_plate, color, mileage, engine_size, transmission, notes } = req.body;
-    const query = 'INSERT INTO vehicles (customer_id, year, make, model, vin, license_plate, color, mileage, engine_size, transmission, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
+    const query = 'INSERT INTO vehicles (customer_id, year, make, model, vin, license_plate, color, mileage, engine_size, transmission, notes) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING vehicle_id';
     
     db.query(query, [customer_id, year, make, model, vin, license_plate, color, mileage, engine_size, transmission, notes], (err, result) => {
         if (err) {
@@ -211,13 +222,13 @@ app.post('/api/parts', (req, res) => {
     } = req.body;
     
     // Calculate profit
-    const wholesaleCost = cost_paid_cents || cost_cents || 0;
-    const retailCost = cost_charged_cents || cost_cents || 0;
+    const wholesaleCost = cost_paid_cents ?? cost_cents ?? 0;
+    const retailCost = cost_charged_cents ?? cost_cents ?? 0;
     const profit = retailCost - wholesaleCost;
     
     const query = `INSERT INTO parts 
         (brand, item, part_number, cost_paid_cents, cost_charged_cents, cost_cents, profit_cents, category, description, quantity_on_hand) 
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING part_id`;
     
     db.query(query, [
         brand, 
@@ -255,15 +266,15 @@ app.put('/api/parts/:id', (req, res) => {
     } = req.body;
     
     // Calculate profit
-    const wholesaleCost = cost_paid_cents || cost_cents || 0;
-    const retailCost = cost_charged_cents || cost_cents || 0;
+    const wholesaleCost = cost_paid_cents ?? cost_cents ?? 0;
+    const retailCost = cost_charged_cents ?? cost_cents ?? 0;
     const profit = retailCost - wholesaleCost;
     
     const query = `UPDATE parts SET 
-        brand = ?, item = ?, part_number = ?, 
-        cost_paid_cents = ?, cost_charged_cents = ?, cost_cents = ?, profit_cents = ?,
-        category = ?, description = ?, quantity_on_hand = ? 
-        WHERE part_id = ?`;
+        brand = $1, item = $2, part_number = $3, 
+        cost_paid_cents = $4, cost_charged_cents = $5, cost_cents = $6, profit_cents = $7,
+        category = $8, description = $9, quantity_on_hand = $10 
+        WHERE part_id = $11`;
     
     db.query(query, [
         brand, 
@@ -293,7 +304,7 @@ app.put('/api/parts/:id', (req, res) => {
 
 // Delete part
 app.delete('/api/parts/:id', (req, res) => {
-    const query = 'DELETE FROM parts WHERE part_id = ?';
+    const query = 'DELETE FROM parts WHERE part_id = $1';
     
     db.query(query, [req.params.id], (err, result) => {
         if (err) {
@@ -326,7 +337,7 @@ app.get('/api/labor', (req, res) => {
 // Add new labor item
 app.post('/api/labor', (req, res) => {
     const { labor_name, labor_cost_cents, category, description, estimated_time_hours } = req.body;
-    const query = 'INSERT INTO labor (labor_name, labor_cost_cents, category, description, estimated_time_hours) VALUES (?, ?, ?, ?, ?)';
+    const query = 'INSERT INTO labor (labor_name, labor_cost_cents, category, description, estimated_time_hours) VALUES ($1, $2, $3, $4, $5) RETURNING labor_id';
     
     db.query(query, [labor_name, labor_cost_cents, category, description, estimated_time_hours], (err, result) => {
         if (err) {
@@ -341,7 +352,7 @@ app.post('/api/labor', (req, res) => {
 // Update labor item
 app.put('/api/labor/:id', (req, res) => {
     const { labor_name, labor_cost_cents, category, description, estimated_time_hours } = req.body;
-    const query = 'UPDATE labor SET labor_name = ?, labor_cost_cents = ?, category = ?, description = ?, estimated_time_hours = ? WHERE labor_id = ?';
+    const query = 'UPDATE labor SET labor_name = $1, labor_cost_cents = $2, category = $3, description = $4, estimated_time_hours = $5 WHERE labor_id = $6';
     
     db.query(query, [labor_name, labor_cost_cents, category, description, estimated_time_hours, req.params.id], (err, result) => {
         if (err) {
@@ -359,7 +370,7 @@ app.put('/api/labor/:id', (req, res) => {
 
 // Delete labor item
 app.delete('/api/labor/:id', (req, res) => {
-    const query = 'DELETE FROM labor WHERE labor_id = ?';
+    const query = 'DELETE FROM labor WHERE labor_id = $1';
     
     db.query(query, [req.params.id], (err, result) => {
         if (err) {
@@ -391,7 +402,7 @@ app.get('/api/vehicle-reference/makes', (req, res) => {
 
 // Get vehicle models by make
 app.get('/api/vehicle-reference/models/:make', (req, res) => {
-    const query = 'SELECT DISTINCT model FROM vehicle_reference WHERE make = ? ORDER BY model';
+    const query = 'SELECT DISTINCT model FROM vehicle_reference WHERE make = $1 ORDER BY model';
     db.query(query, [req.params.make], (err, results) => {
         if (err) {
             console.error(err);
@@ -404,7 +415,7 @@ app.get('/api/vehicle-reference/models/:make', (req, res) => {
 
 // Get vehicle years by make and model
 app.get('/api/vehicle-reference/years/:make/:model', (req, res) => {
-    const query = 'SELECT DISTINCT year FROM vehicle_reference WHERE make = ? AND model = ? ORDER BY year DESC';
+    const query = 'SELECT DISTINCT year FROM vehicle_reference WHERE make = $1 AND model = $2 ORDER BY year DESC';
     db.query(query, [req.params.make, req.params.model], (err, results) => {
         if (err) {
             console.error(err);
@@ -426,7 +437,7 @@ app.get('/api/vehicle-reference/search', (req, res) => {
     const searchQuery = `
         SELECT DISTINCT make, model, year 
         FROM vehicle_reference 
-        WHERE make LIKE ? OR model LIKE ?
+        WHERE make ILIKE $1 OR model ILIKE $2
         ORDER BY make, model, year DESC 
         LIMIT 20
     `;
@@ -458,7 +469,7 @@ app.get('/api/vehicle-reference', (req, res) => {
 // Add vehicle reference entry
 app.post('/api/vehicle-reference', (req, res) => {
     const { year, make, model } = req.body;
-    const query = 'INSERT INTO vehicle_reference (year, make, model) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE make = VALUES(make), model = VALUES(model)';
+    const query = 'INSERT INTO vehicle_reference (year, make, model) VALUES ($1, $2, $3) ON CONFLICT (make, model, year) DO UPDATE SET make = EXCLUDED.make RETURNING id';
     
     db.query(query, [year, make, model], (err, result) => {
         if (err) {
@@ -473,7 +484,7 @@ app.post('/api/vehicle-reference', (req, res) => {
 // Update vehicle reference entry
 app.put('/api/vehicle-reference/:id', (req, res) => {
     const { year, make, model } = req.body;
-    const query = 'UPDATE vehicle_reference SET year = ?, make = ?, model = ? WHERE id = ?';
+    const query = 'UPDATE vehicle_reference SET year = $1, make = $2, model = $3 WHERE id = $4';
     
     db.query(query, [year, make, model, req.params.id], (err, result) => {
         if (err) {
@@ -491,7 +502,7 @@ app.put('/api/vehicle-reference/:id', (req, res) => {
 
 // Delete vehicle reference entry
 app.delete('/api/vehicle-reference/:id', (req, res) => {
-    const query = 'DELETE FROM vehicle_reference WHERE id = ?';
+    const query = 'DELETE FROM vehicle_reference WHERE id = $1';
     
     db.query(query, [req.params.id], (err, result) => {
         if (err) {
@@ -509,33 +520,6 @@ app.delete('/api/vehicle-reference/:id', (req, res) => {
 
 // ===== SEARCH ENDPOINTS =====
 // Search customers
-app.get('/api/customers/search', (req, res) => {
-    const { query } = req.query;
-    if (!query || query.length < 2) {
-        res.json([]);
-        return;
-    }
-    
-    const searchQuery = `
-        SELECT customer_id, first_name, last_name, phone, email 
-        FROM customers 
-        WHERE first_name LIKE ? OR last_name LIKE ? OR phone LIKE ? OR email LIKE ?
-        ORDER BY last_name, first_name 
-        LIMIT 20
-    `;
-    
-    const searchTerm = `%${query}%`;
-    db.query(searchQuery, [searchTerm, searchTerm, searchTerm, searchTerm], (err, results) => {
-        if (err) {
-            console.error(err);
-            res.status(500).json({ error: 'Database error' });
-            return;
-        }
-        res.json(results);
-    });
-});
-
-// Search parts
 app.get('/api/parts/search', (req, res) => {
     const { query } = req.query;
     if (!query || query.length < 2) {
@@ -546,7 +530,7 @@ app.get('/api/parts/search', (req, res) => {
     const searchQuery = `
         SELECT part_id, brand, item, part_number, cost_cents, category, in_stock 
         FROM parts 
-        WHERE brand LIKE ? OR item LIKE ? OR part_number LIKE ? OR category LIKE ?
+        WHERE brand ILIKE $1 OR item ILIKE $2 OR part_number ILIKE $3 OR category ILIKE $4
         ORDER BY brand, item 
         LIMIT 20
     `;
@@ -591,7 +575,7 @@ app.put('/api/customers/:id', (req, res) => {
         return;
     }
     
-    const query = 'UPDATE customers SET first_name = ?, last_name = ?, email = ?, phone = ?, address = ?, city = ?, state = ?, zip_code = ? WHERE customer_id = ?';
+    const query = 'UPDATE customers SET first_name = $1, last_name = $2, email = $3, phone = $4, address = $5, city = $6, state = $7, zip_code = $8 WHERE customer_id = $9';
     
     db.query(query, [first_name.trim(), last_name.trim(), email.trim(), phone.trim(), address?.trim(), city?.trim(), state?.trim(), zip_code?.trim(), req.params.id], (err, result) => {
         if (err) {
@@ -622,7 +606,7 @@ app.delete('/api/customers/:id', (req, res) => {
         FROM customers c
         LEFT JOIN vehicles v ON c.customer_id = v.customer_id
         LEFT JOIN work_orders wo ON c.customer_id = wo.customer_id
-        WHERE c.customer_id = ?
+        WHERE c.customer_id = $1
         GROUP BY c.customer_id
     `;
     
@@ -639,11 +623,11 @@ app.delete('/api/customers/:id', (req, res) => {
         }
         
         const customerInfo = infoResults[0];
-        console.log(`Deleting customer: ${customerInfo.customer_name} (${customerInfo.email})`);
+        console.log("Deleting customer record", customerId);
         console.log(`This will also delete: ${customerInfo.vehicle_count} vehicle(s), ${customerInfo.work_order_count} work order(s)`);
         
         // Now delete the customer (CASCADE will handle vehicles, work orders, etc.)
-        const deleteQuery = 'DELETE FROM customers WHERE customer_id = ?';
+        const deleteQuery = 'DELETE FROM customers WHERE customer_id = $1';
         
         db.query(deleteQuery, [customerId], (err, result) => {
             if (err) {
@@ -657,7 +641,7 @@ app.delete('/api/customers/:id', (req, res) => {
                 return;
             }
             
-            console.log(`Successfully deleted customer ${customerInfo.customer_name} and all related data`);
+            console.log("Deleted customer record", customerId);
             res.json({ 
                 message: 'Customer deleted successfully', 
                 deletedCustomer: customerInfo.customer_name,
@@ -671,7 +655,7 @@ app.delete('/api/customers/:id', (req, res) => {
 // Update vehicle
 app.put('/api/vehicles/:id', (req, res) => {
     const { customer_id, year, make, model, vin, license_plate, color, mileage, engine_size, transmission, notes } = req.body;
-    const query = 'UPDATE vehicles SET customer_id = ?, year = ?, make = ?, model = ?, vin = ?, license_plate = ?, color = ?, mileage = ?, engine_size = ?, transmission = ?, notes = ? WHERE vehicle_id = ?';
+    const query = 'UPDATE vehicles SET customer_id = $1, year = $2, make = $3, model = $4, vin = $5, license_plate = $6, color = $7, mileage = $8, engine_size = $9, transmission = $10, notes = $11 WHERE vehicle_id = $12';
     
     db.query(query, [customer_id, year, make, model, vin, license_plate, color, mileage, engine_size, transmission, notes, req.params.id], (err, result) => {
         if (err) {
@@ -689,19 +673,19 @@ app.put('/api/vehicles/:id', (req, res) => {
 
 // Get customer with repair history
 app.get('/api/customers/:id/history', (req, res) => {
-    const customerQuery = 'SELECT * FROM customers WHERE customer_id = ?';
-    const vehiclesQuery = 'SELECT * FROM vehicles WHERE customer_id = ? ORDER BY year DESC';
+    const customerQuery = 'SELECT * FROM customers WHERE customer_id = $1';
+    const vehiclesQuery = 'SELECT * FROM vehicles WHERE customer_id = $1 ORDER BY year DESC';
     const workOrdersQuery = `
         SELECT wo.*, 
                CONCAT(v.year, ' ', v.make, ' ', v.model) as vehicle_desc,
-               COUNT(wop.id) as part_count,
-               COUNT(wol.id) as labor_count
+               COUNT(DISTINCT wop.id) as part_count,
+               COUNT(DISTINCT wol.id) as labor_count
         FROM work_orders wo
         JOIN vehicles v ON wo.vehicle_id = v.vehicle_id
         LEFT JOIN work_order_parts wop ON wo.work_order_id = wop.work_order_id
         LEFT JOIN work_order_labor wol ON wo.work_order_id = wol.work_order_id
-        WHERE wo.customer_id = ?
-        GROUP BY wo.work_order_id
+        WHERE wo.customer_id = $1
+        GROUP BY wo.work_order_id, v.vehicle_id
         ORDER BY wo.created_at DESC
     `;
     
@@ -762,8 +746,8 @@ app.post('/api/reports/generate', async (req, res) => {
                 FROM work_order_parts wop
                 JOIN parts p ON wop.part_id = p.part_id
                 JOIN work_orders wo ON wop.work_order_id = wo.work_order_id
-                WHERE wo.created_at >= ? AND wo.created_at <= ? 
-                  AND wo.status = 'approved'
+                WHERE wo.created_at >= $1 AND wo.created_at <= $2 
+                  AND wo.status IN ('approved','in_progress','completed')
                 GROUP BY p.part_id, p.brand, p.item, p.part_number
                 ORDER BY profit DESC
             `;
@@ -799,8 +783,8 @@ app.post('/api/reports/generate', async (req, res) => {
                 FROM work_order_labor wol
                 JOIN labor l ON wol.labor_id = l.labor_id
                 JOIN work_orders wo ON wol.work_order_id = wo.work_order_id
-                WHERE wo.created_at >= ? AND wo.created_at <= ?
-                  AND wo.status = 'approved'
+                WHERE wo.created_at >= $1 AND wo.created_at <= $2
+                  AND wo.status IN ('approved','in_progress','completed')
                 GROUP BY l.labor_id, l.labor_name, l.category
                 ORDER BY total_revenue DESC
             `;
@@ -832,8 +816,8 @@ app.post('/api/reports/generate', async (req, res) => {
                     SUM(tax_cents) as total_tax_collected,
                     AVG(tax_rate) as average_tax_rate
                 FROM work_orders
-                WHERE created_at >= ? AND created_at <= ?
-                  AND status = 'approved'
+                WHERE created_at >= $1 AND created_at <= $2
+                  AND status IN ('approved','in_progress','completed')
             `;
             
             const taxResults = await new Promise((resolve, reject) => {
@@ -1054,479 +1038,48 @@ app.get('/api/settings/tax', (req, res) => {
 });
 
 // Update tax settings
-app.put('/api/settings/tax', (req, res) => {
-    const { tax_rate, state, description } = req.body;
-    
-    // Validate tax rate
-    if (tax_rate < 0 || tax_rate > 1) {
-        res.status(400).json({ error: 'Tax rate must be between 0 and 1 (0% to 100%)' });
-        return;
-    }
-    
-    // First check if settings exist
-    const checkQuery = 'SELECT id FROM tax_settings WHERE id = 1';
-    db.query(checkQuery, (err, results) => {
-        if (err) {
-            console.error('Error checking tax settings:', err);
-            res.status(500).json({ error: 'Database error' });
-            return;
-        }
-        
-        let query, values;
-        if (results.length === 0) {
-            // Insert new settings
-            query = 'INSERT INTO tax_settings (id, tax_rate, state, description) VALUES (1, ?, ?, ?)';
-            values = [tax_rate, state, description];
-        } else {
-            // Update existing settings
-            query = 'UPDATE tax_settings SET tax_rate = ?, state = ?, description = ? WHERE id = 1';
-            values = [tax_rate, state, description];
-        }
-        
-        db.query(query, values, (err, result) => {
-            if (err) {
-                console.error('Error saving tax settings:', err);
-                res.status(500).json({ error: 'Database error' });
-                return;
-            }
-            
-            res.json({ 
-                message: 'Tax settings updated successfully',
-                tax_rate,
-                state,
-                description
-            });
-        });
-    });
-});
-
-// ===== DATABASE MANAGEMENT =====
-// Get database table counts
-app.get('/api/database/counts', (req, res) => {
-    const queries = [
-        'SELECT COUNT(*) as count FROM customers',
-        'SELECT COUNT(*) as count FROM vehicles',
-        'SELECT COUNT(*) as count FROM parts',
-        'SELECT COUNT(*) as count FROM labor',
-        'SELECT COUNT(*) as count FROM work_orders',
-        'SELECT COUNT(*) as count FROM tax_settings'
-    ];
-    
-    const results = {};
-    let completed = 0;
-    
-    queries.forEach((query, index) => {
-        const tableName = ['customers', 'vehicles', 'parts', 'labor', 'workOrders', 'taxSettings'][index];
-        
-        db.query(query, (err, result) => {
-            if (err) {
-                console.error(`Error counting ${tableName}:`, err);
-                results[tableName] = 0;
-            } else {
-                results[tableName] = result[0].count;
-            }
-            
-            completed++;
-            if (completed === queries.length) {
-                res.json(results);
-            }
-        });
-    });
-});
-
-// Delete selected database tables
-app.post('/api/database/delete', (req, res) => {
-    const { tables, confirmationKey } = req.body;
-    
-    // Validate confirmation key
-    if (confirmationKey !== 'DELETE_CONFIRMED_TWICE') {
-        res.status(400).json({ error: 'Invalid confirmation key' });
-        return;
-    }
-    
-    // Validate tables array
-    if (!tables || !Array.isArray(tables) || tables.length === 0) {
-        res.status(400).json({ error: 'No tables specified for deletion' });
-        return;
-    }
-    
-    // Map frontend table names to actual database tables
-    const tableMap = {
-        customers: { table: 'customers', description: 'All customer data' },
-        vehicles: { table: 'vehicles', description: 'All vehicle data' },
-        parts: { table: 'parts', description: 'All parts inventory' },
-        labor: { table: 'labor', description: 'All labor pricing' },
-        workOrders: { table: 'work_orders', description: 'All work orders and history' },
-        taxSettings: { table: 'tax_settings', description: 'Tax configuration' }
-    };
-    
-    // Validate table names
-    const validTables = tables.filter(table => tableMap[table]);
-    if (validTables.length !== tables.length) {
-        res.status(400).json({ error: 'Invalid table names provided' });
-        return;
-    }
-    
-    // Order tables for safe deletion (considering foreign key constraints)
-    const orderedDeletion = [];
-    if (validTables.includes('workOrders')) orderedDeletion.push('work_orders');
-    if (validTables.includes('vehicles')) orderedDeletion.push('vehicles');
-    if (validTables.includes('customers')) orderedDeletion.push('customers');
-    if (validTables.includes('parts')) orderedDeletion.push('parts');
-    if (validTables.includes('labor')) orderedDeletion.push('labor');
-    if (validTables.includes('taxSettings')) orderedDeletion.push('tax_settings');
-    
-    const results = {};
-    let completed = 0;
-    let hasError = false;
-    
-    const deleteNextTable = (index) => {
-        if (index >= orderedDeletion.length) {
-            // All deletions completed
-            if (!hasError) {
-                res.json({ 
-                    message: 'Selected database tables cleared successfully',
-                    results: results
-                });
-            }
-            return;
-        }
-        
-        const tableName = orderedDeletion[index];
-        const friendlyName = Object.keys(tableMap).find(key => tableMap[key].table === tableName);
-        
-        db.query(`DELETE FROM ${tableName}`, (err, result) => {
-            if (err) {
-                console.error(`Error clearing ${tableName}:`, err);
-                results[friendlyName] = { success: false, error: err.message };
-                hasError = true;
-                
-                if (!res.headersSent) {
-                    res.status(500).json({ 
-                        error: `Failed to clear ${tableName}`, 
-                        message: err.message,
-                        results: results
-                    });
-                }
-                return;
-            }
-            
-            results[friendlyName] = { 
-                success: true, 
-                rowsDeleted: result.affectedRows,
-                description: tableMap[friendlyName].description
-            };
-            
-            // Move to next table
-            deleteNextTable(index + 1);
-        });
-    };
-    
-    // Start deletion process
-    deleteNextTable(0);
-});
-
-// List available backups
-app.get('/api/database/backups', (req, res) => {
-    const documentsPath = path.join(os.homedir(), 'Documents', 'PalmExitGarage_Backups');
-    
+app.put('/api/settings/tax', async (req,res) => {
+    const {tax_rate,state,description}=req.body;
+    const rate=Number(tax_rate);
+    if (tax_rate == null || !Number.isFinite(rate) || rate<0 || rate>1) return res.status(400).json({error:'Tax rate must be between 0 and 1'});
     try {
-        // Check if backups directory exists
-        if (!fs.existsSync(documentsPath)) {
-            res.json({ backups: [], backupPath: documentsPath });
-            return;
-        }
-        
-        // Read all backup directories
-        const items = fs.readdirSync(documentsPath, { withFileTypes: true });
-        const backups = items
-            .filter(item => item.isDirectory() && item.name.startsWith('backup_'))
-            .map(dir => {
-                const dirPath = path.join(documentsPath, dir.name);
-                const files = fs.readdirSync(dirPath);
-                const sqlFiles = files.filter(f => f.endsWith('.sql'));
-                
-                // Get directory stats for timestamp
-                const stats = fs.statSync(dirPath);
-                
-                return {
-                    name: dir.name,
-                    path: dirPath,
-                    files: sqlFiles,
-                    created: stats.birthtime,
-                    tables: sqlFiles.map(f => f.replace(/_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.sql$/, ''))
-                };
-            })
-            .sort((a, b) => b.created - a.created); // Sort by newest first
-        
-        res.json({ backups, backupPath: documentsPath });
-    } catch (error) {
-        console.error('Error listing backups:', error);
-        res.status(500).json({ error: 'Failed to list backups', message: error.message });
-    }
+        await db.pool.query('INSERT INTO tax_settings (id,tax_rate,state,description) VALUES (1,$1,$2,$3) ON CONFLICT (id) DO UPDATE SET tax_rate=EXCLUDED.tax_rate,state=EXCLUDED.state,description=EXCLUDED.description',[rate,state,description]);
+        res.json({message:'Tax settings updated successfully',tax_rate:rate,state,description});
+    } catch {res.status(500).json({error:'Unable to save tax settings'});}
 });
 
-// Backup selected database tables
-app.post('/api/database/backup', (req, res) => {
-    const { tables } = req.body;
-    
-    // Validate tables array
-    if (!tables || !Array.isArray(tables) || tables.length === 0) {
-        res.status(400).json({ error: 'No tables specified for backup' });
-        return;
-    }
-    
-    // Map frontend table names to actual database tables
-    const tableMap = {
-        customers: { table: 'customers', description: 'Customers' },
-        vehicles: { table: 'vehicles', description: 'Vehicles' },
-        parts: { table: 'parts', description: 'Parts' },
-        labor: { table: 'labor', description: 'Labor' },
-        workOrders: { table: 'work_orders', description: 'Work Orders' },
-        taxSettings: { table: 'tax_settings', description: 'Tax Settings' }
-    };
-    
-    // Validate table names
-    const validTables = tables.filter(table => tableMap[table]);
-    if (validTables.length !== tables.length) {
-        res.status(400).json({ error: 'Invalid table names provided' });
-        return;
-    }
-    
-    // Create backup directory in user's Documents folder
-    const documentsPath = path.join(os.homedir(), 'Documents', 'PalmExitGarage_Backups');
-    const timestamp = new Date().toISOString().replace(/[:.]/g, '-').split('T')[0] + '_' + new Date().toTimeString().split(' ')[0].replace(/:/g, '-');
-    const backupDir = path.join(documentsPath, `backup_${timestamp}`);
-    
+// Database administration uses known table identifiers. Backups are managed by PostgreSQL/Neon.
+const dataTables = {customers:'customers', vehicles:'vehicles', parts:'parts', labor:'labor', workOrders:'work_orders', taxSettings:'tax_settings'};
+app.get('/api/database/counts', async (req, res) => {
     try {
-        // Create backup directories
-        if (!fs.existsSync(documentsPath)) {
-            fs.mkdirSync(documentsPath, { recursive: true });
-        }
-        fs.mkdirSync(backupDir, { recursive: true });
-    } catch (err) {
-        console.error('Error creating backup directory:', err);
-        res.status(500).json({ error: 'Failed to create backup directory', message: err.message });
-        return;
-    }
-    
-    const backupFiles = [];
-    let completed = 0;
-    let hasError = false;
-    
-    validTables.forEach(tableKey => {
-        const tableName = tableMap[tableKey].table;
-        const fileName = `${tableName}_${timestamp}.sql`;
-        const filePath = path.join(backupDir, fileName);
-        
-        // Query to get table data
-        db.query(`SELECT * FROM ${tableName}`, (err, rows) => {
-            if (err) {
-                console.error(`Error backing up ${tableName}:`, err);
-                hasError = true;
-                completed++;
-                
-                if (completed === validTables.length && !res.headersSent) {
-                    res.status(500).json({
-                        error: `Failed to backup ${tableName}`,
-                        message: err.message
-                    });
-                }
-                return;
-            }
-            
-            // Generate SQL INSERT statements
-            let sqlContent = `-- Backup of ${tableName} table\n`;
-            sqlContent += `-- Generated: ${new Date().toISOString()}\n`;
-            sqlContent += `-- Records: ${rows.length}\n\n`;
-            
-            if (rows.length > 0) {
-                // Get column names from first row
-                const columns = Object.keys(rows[0]);
-                
-                rows.forEach(row => {
-                    const values = columns.map(col => {
-                        const val = row[col];
-                        if (val === null) return 'NULL';
-                        if (typeof val === 'number') return val;
-                        if (typeof val === 'string') return `'${val.replace(/'/g, "''")}'`;
-                        if (val instanceof Date) return `'${val.toISOString().slice(0, 19).replace('T', ' ')}'`;
-                        return `'${String(val).replace(/'/g, "''")}'`;
-                    });
-                    
-                    sqlContent += `INSERT INTO ${tableName} (${columns.join(', ')}) VALUES (${values.join(', ')});\n`;
-                });
-            } else {
-                sqlContent += `-- No data to backup\n`;
-            }
-            
-            // Write to file
-            fs.writeFile(filePath, sqlContent, (err) => {
-                completed++;
-                
-                if (err) {
-                    console.error(`Error writing backup file for ${tableName}:`, err);
-                    hasError = true;
-                } else {
-                    backupFiles.push({
-                        table: tableMap[tableKey].description,
-                        fileName: fileName,
-                        records: rows.length
-                    });
-                }
-                
-                // Send response after all tables are processed
-                if (completed === validTables.length && !res.headersSent) {
-                    if (hasError) {
-                        res.status(500).json({ 
-                            error: 'Some tables failed to backup',
-                            backupFiles: backupFiles,
-                            backupPath: backupDir
-                        });
-                    } else {
-                        res.json({
-                            message: 'Backup completed successfully',
-                            backupPath: backupDir,
-                            backupFiles: backupFiles
-                        });
-                    }
-                }
-            });
-        });
-    });
+        const counts = await Promise.all(Object.entries(dataTables).map(async ([key,table]) => {
+            const { rows } = await db.pool.query('SELECT COUNT(*) AS count FROM ' + table);
+            return [key, rows[0].count];
+        }));
+        res.json(Object.fromEntries(counts));
+    } catch { res.status(500).json({error:'Unable to count database records'}); }
 });
-
-// Restore database from backup
-app.post('/api/database/restore', (req, res) => {
-    const { backupPath } = req.body;
-    
-    if (!backupPath) {
-        res.status(400).json({ error: 'Backup path is required' });
-        return;
+app.post('/api/database/delete', async (req, res) => {
+    const {tables, confirmationKey} = req.body;
+    if (confirmationKey !== 'DELETE_CONFIRMED_TWICE' || !Array.isArray(tables) || !tables.length ||
+        tables.some(key => !Object.hasOwn(dataTables, key))) {
+        return res.status(400).json({error:'Invalid tables or confirmation'});
     }
-    
     try {
-        // Verify backup directory exists
-        if (!fs.existsSync(backupPath)) {
-            res.status(404).json({ error: 'Backup directory not found' });
-            return;
-        }
-        
-        // Get all SQL files in the backup directory
-        const files = fs.readdirSync(backupPath).filter(f => f.endsWith('.sql'));
-        
-        if (files.length === 0) {
-            res.status(400).json({ error: 'No backup files found in directory' });
-            return;
-        }
-        
-        const restoredTables = [];
-        let completed = 0;
-        let hasError = false;
-        
-        files.forEach(fileName => {
-            const filePath = path.join(backupPath, fileName);
-            const tableName = fileName.split('_')[0]; // Extract table name from filename
-            
-            // Read the SQL file
-            fs.readFile(filePath, 'utf8', (err, sqlContent) => {
-                if (err) {
-                    console.error(`Error reading backup file ${fileName}:`, err);
-                    hasError = true;
-                    completed++;
-                    
-                    if (completed === files.length && !res.headersSent) {
-                        res.status(500).json({
-                            error: 'Failed to read backup files',
-                            message: err.message
-                        });
-                    }
-                    return;
-                }
-                
-                // Extract INSERT statements
-                const insertStatements = sqlContent
-                    .split('\n')
-                    .filter(line => line.trim().startsWith('INSERT INTO'))
-                    .join('\n');
-                
-                if (!insertStatements) {
-                    completed++;
-                    restoredTables.push({
-                        table: tableName,
-                        records: 0,
-                        message: 'No data to restore'
-                    });
-                    
-                    if (completed === files.length && !res.headersSent) {
-                        res.json({
-                            message: 'Restore completed',
-                            restoredTables: restoredTables
-                        });
-                    }
-                    return;
-                }
-                
-                // First, clear the existing table
-                db.query(`DELETE FROM ${tableName}`, (err) => {
-                    if (err) {
-                        console.error(`Error clearing table ${tableName}:`, err);
-                        hasError = true;
-                        completed++;
-                        
-                        if (completed === files.length && !res.headersSent) {
-                            res.status(500).json({
-                                error: `Failed to clear table ${tableName}`,
-                                message: err.message
-                            });
-                        }
-                        return;
-                    }
-                    
-                    // Execute the INSERT statements
-                    db.query(insertStatements, (err, result) => {
-                        completed++;
-                        
-                        if (err) {
-                            console.error(`Error restoring table ${tableName}:`, err);
-                            hasError = true;
-                            restoredTables.push({
-                                table: tableName,
-                                success: false,
-                                error: err.message
-                            });
-                        } else {
-                            const recordCount = insertStatements.split('INSERT INTO').length - 1;
-                            restoredTables.push({
-                                table: tableName,
-                                success: true,
-                                records: recordCount
-                            });
-                        }
-                        
-                        // Send response after all tables are processed
-                        if (completed === files.length && !res.headersSent) {
-                            if (hasError) {
-                                res.status(500).json({
-                                    error: 'Some tables failed to restore',
-                                    restoredTables: restoredTables
-                                });
-                            } else {
-                                res.json({
-                                    message: 'Database restored successfully',
-                                    restoredTables: restoredTables
-                                });
-                            }
-                        }
-                    });
-                });
-            });
+        const results = await db.transaction(async client => {
+            const result = {};
+            for (const key of ['workOrders','vehicles','customers','parts','labor','taxSettings'].filter(k => tables.includes(k))) {
+                const deletion = await client.query('DELETE FROM ' + dataTables[key]);
+                result[key] = {success:true, rowsDeleted:deletion.rowCount, description:dataTables[key]};
+            }
+            return result;
         });
-    } catch (error) {
-        console.error('Error restoring database:', error);
-        res.status(500).json({ error: 'Failed to restore database', message: error.message });
-    }
+        res.json({message:'Selected tables cleared',results});
+    } catch { res.status(500).json({error:'Deletion failed; all changes rolled back'}); }
 });
+app.get('/api/database/backups', (req,res) => res.json({backups:[],backupPath:'Neon Console / PostgreSQL pg_dump'}));
+app.post(['/api/database/backup','/api/database/restore'], (req,res) =>
+    res.status(501).json({error:'Use Neon Console restore or PostgreSQL pg_dump/pg_restore for database backup and recovery.'}));
 
 // ===== WORK ORDERS =====
 // Get all work orders
@@ -1566,113 +1119,59 @@ app.get('/api/work-orders', (req, res) => {
 });
 
 // Create new work order/estimate
-app.post('/api/work-orders', (req, res) => {
-    const { customer_id, vehicle_id, parts, labor, tax_rate, notes, current_mileage } = req.body;
-    
-    // Calculate totals
-    let subtotal_cents = 0;
-    
-    // Add parts cost
-    if (parts && parts.length > 0) {
-        subtotal_cents += parts.reduce((sum, part) => sum + (part.cost_cents * part.quantity), 0);
+app.post('/api/work-orders', async (req, res) => {
+    const {customer_id, vehicle_id, parts = [], labor = [], tax_rate = 0.0825, notes,
+        current_mileage, signature_data, customer_signature_name, signature_type, signed_date} = req.body;
+    const rate = Number(tax_rate);
+    if (!Number.isFinite(rate) || rate < 0 || rate > 1 || !Array.isArray(parts) || !Array.isArray(labor) ||
+        [...parts,...labor].some(item => !Number.isFinite(Number(item.quantity)) || Number(item.quantity) <= 0 ||
+             !Number.isInteger(Number(item.cost_cents)) || Number(item.cost_cents) < 0)) {
+        return res.status(400).json({error:'Invalid work order totals or items'});
     }
-    
-    // Add labor cost
-    if (labor && labor.length > 0) {
-        subtotal_cents += labor.reduce((sum, laborItem) => sum + (laborItem.cost_cents * laborItem.quantity), 0);
-    }
-    
-    const tax_cents = Math.round(subtotal_cents * (tax_rate || 0.0825));
-    const total_cents = subtotal_cents + tax_cents;
-    
-    // Insert work order
-    const woQuery = 'INSERT INTO work_orders (customer_id, vehicle_id, subtotal_cents, tax_cents, total_cents, tax_rate, notes) VALUES (?, ?, ?, ?, ?, ?, ?)';
-    
-    db.query(woQuery, [customer_id, vehicle_id, subtotal_cents, tax_cents, total_cents, tax_rate || 0.0825, notes], (err, result) => {
-        if (err) {
-            console.error(err);
-            res.status(500).json({ error: 'Database error creating work order' });
-            return;
-        }
-        
-        const work_order_id = result.insertId;
-        let promises = [];
-        
-        // Update vehicle mileage if provided
-        if (current_mileage && vehicle_id) {
-            const updateMileageQuery = 'UPDATE vehicles SET mileage = ? WHERE vehicle_id = ?';
-            promises.push(new Promise((resolve, reject) => {
-                db.query(updateMileageQuery, [current_mileage, vehicle_id], (err, result) => {
-                    if (err) {
-                        console.error(`Error updating mileage for vehicle ${vehicle_id}:`, err);
-                        reject(err);
-                    } else {
-                        console.log(`Updated mileage to ${current_mileage} for vehicle ${vehicle_id}`);
-                        resolve();
-                    }
-                });
-            }));
-        }
-        
-        // Insert parts and deduct inventory if this is an approved work order
-        if (parts && parts.length > 0) {
-            const partQuery = 'INSERT INTO work_order_parts (work_order_id, part_id, quantity, cost_cents) VALUES ?';
-            const partValues = parts.map(p => [work_order_id, p.part_id, p.quantity, p.cost_cents]);
-            promises.push(new Promise((resolve, reject) => {
-                db.query(partQuery, [partValues], (err) => {
-                    if (err) reject(err);
-                    else resolve();
-                });
-            }));
-            
-            // If this work order is not just an estimate, deduct parts from inventory
-            // We'll check the is_estimate flag from the request body
-            const isEstimate = req.body.is_estimate || false;
-            if (!isEstimate) {
-                // Deduct inventory for each part
-                parts.forEach(part => {
-                    const inventoryQuery = 'UPDATE parts SET quantity_on_hand = GREATEST(0, quantity_on_hand - ?) WHERE part_id = ?';
-                    promises.push(new Promise((resolve, reject) => {
-                        db.query(inventoryQuery, [part.quantity, part.part_id], (err, result) => {
-                            if (err) {
-                                console.error(`Error deducting inventory for part ${part.part_id}:`, err);
-                                reject(err);
-                            } else {
-                                console.log(`Deducted ${part.quantity} units of part ${part.part_id} from inventory`);
-                                resolve();
-                            }
-                        });
-                    }));
-                });
+    const approved = req.body.status === 'approved' && !!signature_data && !!customer_signature_name;
+    const subtotal = Math.round([...parts,...labor].reduce((sum,item) => sum + Number(item.quantity)*Number(item.cost_cents),0));
+    const tax = Math.round(subtotal * rate);
+    try {
+        const order = await db.transaction(async client => {
+            const vehicle = await client.query('SELECT vehicle_id FROM vehicles WHERE vehicle_id=$1 AND customer_id=$2',[vehicle_id,customer_id]);
+            if (!vehicle.rowCount) throw Object.assign(new Error('Vehicle does not belong to customer'),{status:400});
+            const result = await client.query(
+                'INSERT INTO work_orders (customer_id,vehicle_id,status,subtotal_cents,tax_cents,total_cents,tax_rate,notes,signature_data,customer_signature_name,signature_type,signed_date,inventory_deducted) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING work_order_id',
+                [customer_id,vehicle_id,approved?'approved':'estimate',subtotal,tax,subtotal+tax,rate,notes,signature_data,customer_signature_name,signature_type,signed_date,approved]);
+            const id = result.rows[0].work_order_id;
+            if (current_mileage != null && current_mileage !== '') await client.query('UPDATE vehicles SET mileage=$1 WHERE vehicle_id=$2',[current_mileage,vehicle_id]);
+            for (const part of parts) {
+                await client.query('INSERT INTO work_order_parts (work_order_id,part_id,quantity,cost_cents) VALUES ($1,$2,$3,$4)',[id,part.part_id,part.quantity,part.cost_cents]);
             }
+            for (const item of labor) {
+                await client.query('INSERT INTO work_order_labor (work_order_id,labor_id,quantity,cost_cents) VALUES ($1,$2,$3,$4)',[id,item.labor_id,item.quantity,item.cost_cents]);
+            }
+            if (approved) await deductInventory(client,id);
+            return id;
+        });
+        let emailSent = false;
+        if (approved && emailService.isConfigured) {
+            try {
+                const orderRow = (await db.pool.query('SELECT * FROM work_orders WHERE work_order_id=$1',[order])).rows[0];
+                const customer = (await db.pool.query('SELECT * FROM customers WHERE customer_id=$1',[customer_id])).rows[0];
+                const vehicle = (await db.pool.query('SELECT * FROM vehicles WHERE vehicle_id=$1',[vehicle_id])).rows[0];
+                const orderParts = (await db.pool.query('SELECT wp.*,p.brand,p.item,p.part_number,p.description FROM work_order_parts wp JOIN parts p USING(part_id) WHERE work_order_id=$1',[order])).rows;
+                const orderLabor = (await db.pool.query('SELECT wl.*,l.labor_name,l.description FROM work_order_labor wl JOIN labor l USING(labor_id) WHERE work_order_id=$1',[order])).rows;
+                await emailService.sendWorkOrderReceipt({workOrder:orderRow,customer,vehicle,parts:orderParts,labor:orderLabor});
+                emailSent = true;
+            } catch(error) { console.error('Order saved; receipt email failed:',error.message); }
         }
-        
-        // Insert labor
-        if (labor && labor.length > 0) {
-            const laborQuery = 'INSERT INTO work_order_labor (work_order_id, labor_id, quantity, cost_cents) VALUES ?';
-            const laborValues = labor.map(l => [work_order_id, l.labor_id, l.quantity, l.cost_cents]);
-            promises.push(new Promise((resolve, reject) => {
-                db.query(laborQuery, [laborValues], (err) => {
-                    if (err) reject(err);
-                    else resolve();
-                });
-            }));
-        }
-        
-        Promise.all(promises)
-            .then(() => {
-                res.json({ 
-                    message: 'Work order created successfully', 
-                    work_order_id: work_order_id,
-                    total_cents: total_cents
-                });
-            })
-            .catch(err => {
-                console.error(err);
-                res.status(500).json({ error: 'Error adding work order items' });
-            });
-    });
+        res.json({message:'Work order created successfully',work_order_id:order,total_cents:subtotal+tax,email_sent:emailSent});
+    } catch (error) {
+        console.error('Work order creation failed:',error.message);
+        res.status(error.status || 500).json({error:error.status ? error.message : 'Unable to create work order; changes rolled back'});
+    }
 });
+async function deductInventory(client,id) {
+    await client.query(`UPDATE parts p SET quantity_on_hand=GREATEST(0,p.quantity_on_hand-used.quantity)
+        FROM (SELECT part_id,SUM(quantity)::integer AS quantity FROM work_order_parts WHERE work_order_id=$1 GROUP BY part_id) used
+        WHERE p.part_id=used.part_id`,[id]);
+}
 
 // Get single work order with details
 app.get('/api/work-orders/:id', (req, res) => {
@@ -1686,21 +1185,21 @@ app.get('/api/work-orders/:id', (req, res) => {
         FROM work_orders wo
         JOIN customers c ON wo.customer_id = c.customer_id
         JOIN vehicles v ON wo.vehicle_id = v.vehicle_id
-        WHERE wo.work_order_id = ?
+        WHERE wo.work_order_id = $1
     `;
     
     const partsQuery = `
         SELECT wop.*, p.brand, p.item, p.part_number, p.description
         FROM work_order_parts wop
         JOIN parts p ON wop.part_id = p.part_id
-        WHERE wop.work_order_id = ?
+        WHERE wop.work_order_id = $1
     `;
     
     const laborQuery = `
         SELECT wol.*, l.labor_name, l.description, l.estimated_time_hours
         FROM work_order_labor wol
         JOIN labor l ON wol.labor_id = l.labor_id
-        WHERE wol.work_order_id = ?
+        WHERE wol.work_order_id = $1
     `;
     
     db.query(workOrderQuery, [req.params.id], (err, workOrderResult) => {
@@ -1751,260 +1250,51 @@ app.get('/api/work-orders/:id', (req, res) => {
 });
 
 // Delete work order
-app.delete('/api/work-orders/:id', (req, res) => {
-    const workOrderId = req.params.id;
-    
-    // Start transaction to delete work order and related items
-    db.beginTransaction((err) => {
-        if (err) {
-            console.error(err);
-            res.status(500).json({ error: 'Database error' });
-            return;
-        }
-        
-        // Delete work order parts first
-        db.query('DELETE FROM work_order_parts WHERE work_order_id = ?', [workOrderId], (err) => {
-            if (err) {
-                return db.rollback(() => {
-                    console.error(err);
-                    res.status(500).json({ error: 'Database error deleting parts' });
-                });
-            }
-            
-            // Delete work order labor
-            db.query('DELETE FROM work_order_labor WHERE work_order_id = ?', [workOrderId], (err) => {
-                if (err) {
-                    return db.rollback(() => {
-                        console.error(err);
-                        res.status(500).json({ error: 'Database error deleting labor' });
-                    });
-                }
-                
-                // Finally delete the work order
-                db.query('DELETE FROM work_orders WHERE work_order_id = ?', [workOrderId], (err, result) => {
-                    if (err) {
-                        return db.rollback(() => {
-                            console.error(err);
-                            res.status(500).json({ error: 'Database error deleting work order' });
-                        });
-                    }
-                    
-                    if (result.affectedRows === 0) {
-                        return db.rollback(() => {
-                            res.status(404).json({ error: 'Work order not found' });
-                        });
-                    }
-                    
-                    db.commit((err) => {
-                        if (err) {
-                            return db.rollback(() => {
-                                console.error(err);
-                                res.status(500).json({ error: 'Database error committing transaction' });
-                            });
-                        }
-                        
-                        res.json({ 
-                            message: 'Work order deleted successfully',
-                            work_order_id: workOrderId
-                        });
-                    });
-                });
-            });
-        });
-    });
+app.delete('/api/work-orders/:id', async (req,res) => {
+    try {
+        const result=await db.pool.query('DELETE FROM work_orders WHERE work_order_id=$1',[req.params.id]);
+        if(!result.rowCount) return res.status(404).json({error:'Work order not found'});
+        res.json({message:'Work order deleted successfully',work_order_id:req.params.id});
+    } catch { res.status(500).json({error:'Unable to delete work order'}); }
 });
-
-// Update work order status
-app.put('/api/work-orders/:id/status', async (req, res) => {
-    const { status } = req.body;
-    const workOrderId = req.params.id;
-    
-    // Map frontend status names to database ENUM values
-    const statusMap = {
-        'Estimate': 'estimate',
-        'Approved': 'approved',
-        'Started': 'in_progress',
-        'Complete': 'completed',
-        'Cancelled': 'cancelled'
-    };
-    
-    if (!statusMap[status]) {
-        return res.status(400).json({ error: 'Invalid status value. Valid statuses are: Estimate, Approved, Started, Complete, Cancelled' });
-    }
-    
-    const dbStatus = statusMap[status];
-    
-    // First get the current status and inventory deduction flag to check if we should deduct inventory
-    const getCurrentStatusQuery = 'SELECT status, inventory_deducted FROM work_orders WHERE work_order_id = ?';
-    
-    db.query(getCurrentStatusQuery, [workOrderId], async (err, statusResult) => {
-        if (err) {
-            console.error('Error getting current work order status:', err);
-            res.status(500).json({ error: 'Database error getting current status' });
-            return;
-        }
-        
-        if (statusResult.length === 0) {
-            res.status(404).json({ error: 'Work order not found' });
-            return;
-        }
-        
-        const currentStatus = statusResult[0].status;
-        const inventoryAlreadyDeducted = statusResult[0].inventory_deducted || false;
-        
-        // Enforce workflow: Estimate must be Approved before progressing to Started or Complete
-        console.log(`Status change check: current='${currentStatus}', new='${dbStatus}', status='${status}'`);
-        if (currentStatus === 'estimate' && (dbStatus === 'in_progress' || dbStatus === 'completed')) {
-            res.status(400).json({ 
-                error: 'Work order must be Approved before progressing to Started or Complete status',
-                currentStatus: currentStatus,
-                attemptedStatus: status,
-                message: 'Please change status to "Approved" first, then proceed to "Started" or "Complete"'
-            });
-            return;
-        }
-        const isApprovingEstimate = currentStatus === 'estimate' && dbStatus === 'approved' && !inventoryAlreadyDeducted;
-        
-        // Update the status and inventory flag if needed
-        let updateStatusQuery, updateParams;
-        if (isApprovingEstimate) {
-            updateStatusQuery = 'UPDATE work_orders SET status = ?, inventory_deducted = TRUE WHERE work_order_id = ?';
-            updateParams = [dbStatus, workOrderId];
-        } else {
-            updateStatusQuery = 'UPDATE work_orders SET status = ? WHERE work_order_id = ?';
-            updateParams = [dbStatus, workOrderId];
-        }
-        
-        db.query(updateStatusQuery, updateParams, async (err, result) => {
-            if (err) {
-                console.error('Error updating work order status:', err);
-                res.status(500).json({ error: 'Database error updating status' });
-                return;
-            }
-            
-            if (result.affectedRows === 0) {
-                res.status(404).json({ error: 'Work order not found' });
-                return;
-            }
-            
-            // If we're approving an estimate, deduct inventory for the parts
-            if (isApprovingEstimate) {
-                try {
-                    await deductInventoryForWorkOrder(workOrderId);
-                    console.log(`Inventory deducted for approved work order #${workOrderId}`);
-                    
-                    res.json({ 
-                        message: `Work order status updated to ${status}. Inventory has been deducted for the parts used.`,
-                        work_order_id: workOrderId,
-                        status: status,
-                        inventory_deducted: true
-                    });
-                } catch (inventoryError) {
-                    console.error('Error deducting inventory for work order:', inventoryError);
-                    res.json({ 
-                        message: `Work order status updated to ${status}, but there was an issue deducting inventory.`,
-                        work_order_id: workOrderId,
-                        status: status,
-                        inventory_deducted: false,
-                        inventory_error: inventoryError.message
-                    });
-                }
-            } else {
-                res.json({ 
-                    message: `Work order status updated to ${status}`,
-                    work_order_id: workOrderId,
-                    status: status
-                });
-            }
+app.put('/api/work-orders/:id/status', async (req,res) => {
+    const statusMap={Estimate:'estimate',Approved:'approved',Started:'in_progress',Complete:'completed',Cancelled:'cancelled'};
+    const status=statusMap[req.body.status];
+    if(!status) return res.status(400).json({error:'Invalid status value'});
+    try {
+        const deducted=await db.transaction(async client=>{
+            const {rows}=await client.query('SELECT status,inventory_deducted FROM work_orders WHERE work_order_id=$1 FOR UPDATE',[req.params.id]);
+            if(!rows.length) throw Object.assign(new Error('Work order not found'),{status:404});
+            const current=rows[0];
+            if(current.status==='estimate' && ['in_progress','completed'].includes(status))
+                throw Object.assign(new Error('Work order must be Approved first'),{status:400});
+            const shouldDeduct=status==='approved' && !current.inventory_deducted;
+            if(shouldDeduct) await deductInventory(client,req.params.id);
+            await client.query('UPDATE work_orders SET status=$1,inventory_deducted=$2 WHERE work_order_id=$3',[status,current.inventory_deducted || shouldDeduct,req.params.id]);
+            return current.inventory_deducted || shouldDeduct;
         });
-    });
+        res.json({message:'Work order status updated',work_order_id:req.params.id,status:req.body.status,inventory_deducted:deducted});
+    } catch(error) {res.status(error.status || 500).json({error:error.status ? error.message : 'Unable to update order status'});}
 });
-
-// Helper function to deduct inventory when a work order is approved
-async function deductInventoryForWorkOrder(workOrderId) {
-    return new Promise((resolve, reject) => {
-        // Get all parts for this work order
-        const getPartsQuery = `
-            SELECT wop.part_id, wop.quantity, p.brand, p.item, p.quantity_on_hand
-            FROM work_order_parts wop
-            JOIN parts p ON wop.part_id = p.part_id
-            WHERE wop.work_order_id = ?
-        `;
-        
-        db.query(getPartsQuery, [workOrderId], (err, partsResults) => {
-            if (err) {
-                reject(new Error(`Failed to get parts for work order: ${err.message}`));
-                return;
-            }
-            
-            if (partsResults.length === 0) {
-                console.log(`No parts found for work order #${workOrderId}`);
-                resolve();
-                return;
-            }
-            
-            // Deduct inventory for each part
-            const inventoryPromises = partsResults.map(part => {
-                return new Promise((resolveInventory, rejectInventory) => {
-                    const deductQuery = 'UPDATE parts SET quantity_on_hand = GREATEST(0, quantity_on_hand - ?) WHERE part_id = ?';
-                    
-                    db.query(deductQuery, [part.quantity, part.part_id], (updateErr, updateResult) => {
-                        if (updateErr) {
-                            console.error(`Error deducting inventory for part ${part.part_id}:`, updateErr);
-                            rejectInventory(new Error(`Failed to deduct inventory for ${part.brand} ${part.item}: ${updateErr.message}`));
-                            return;
-                        }
-                        
-                        const newQuantity = Math.max(0, part.quantity_on_hand - part.quantity);
-                        console.log(`Deducted ${part.quantity} units of ${part.brand} ${part.item} (Part ID: ${part.part_id}). New quantity: ${newQuantity}`);
-                        resolveInventory();
-                    });
-                });
-            });
-            
-            Promise.all(inventoryPromises)
-                .then(() => resolve())
-                .catch(err => reject(err));
-        });
-    });
-}
 
 // Update work order with signature
 app.put('/api/work-orders/:id/signature', async (req, res) => {
     const { signature_data, customer_signature_name, signature_type, status, signed_date } = req.body;
     const workOrderId = req.params.id;
     
-    // Convert ISO date string to MySQL datetime format
-    let mysqlDate = null;
-    if (signed_date) {
-        // Parse ISO string and format for MySQL: YYYY-MM-DD HH:MM:SS
-        const date = new Date(signed_date);
-        mysqlDate = date.getFullYear() + '-' +
-                   String(date.getMonth() + 1).padStart(2, '0') + '-' +
-                   String(date.getDate()).padStart(2, '0') + ' ' +
-                   String(date.getHours()).padStart(2, '0') + ':' +
-                   String(date.getMinutes()).padStart(2, '0') + ':' +
-                   String(date.getSeconds()).padStart(2, '0');
+    if (!signature_data || !customer_signature_name || !['approved'].includes(status)) {
+        return res.status(400).json({error:'A signature, name and approved status are required'});
     }
-    
-    const query = `
-        UPDATE work_orders 
-        SET signature_data = ?, customer_signature_name = ?, signature_type = ?, status = ?, signed_date = ?
-        WHERE work_order_id = ?
-    `;
-    
-    db.query(query, [signature_data, customer_signature_name, signature_type, status, mysqlDate, workOrderId], async (err, result) => {
-        if (err) {
-            console.error(err);
-            res.status(500).json({ error: 'Database error updating signature' });
-            return;
-        }
-        
-        if (result.affectedRows === 0) {
-            res.status(404).json({ error: 'Work order not found' });
-            return;
-        }
-        
+    try {
+        await db.transaction(async client => {
+            const {rows}=await client.query('SELECT inventory_deducted FROM work_orders WHERE work_order_id=$1 FOR UPDATE',[workOrderId]);
+            if(!rows.length) throw Object.assign(new Error('Work order not found'),{status:404});
+            if(!rows[0].inventory_deducted) await deductInventory(client,workOrderId);
+            await client.query('UPDATE work_orders SET signature_data=$1,customer_signature_name=$2,signature_type=$3,status=$4,signed_date=$5,inventory_deducted=true WHERE work_order_id=$6',
+                [signature_data,customer_signature_name,signature_type,status,signed_date || new Date().toISOString(),workOrderId]);
+        });
+    } catch(error) { return res.status(error.status || 500).json({error:error.status ? error.message : 'Unable to save signature'}); }
+    {
         // Automatically send receipt email when work order is signed (if email is configured)
         if (emailService.isConfigured) {
             try {
@@ -2016,21 +1306,21 @@ app.put('/api/work-orders/:id/signature', async (req, res) => {
                     FROM work_orders wo
                     JOIN customers c ON wo.customer_id = c.customer_id
                     JOIN vehicles v ON wo.vehicle_id = v.vehicle_id
-                    WHERE wo.work_order_id = ?
+                    WHERE wo.work_order_id = $1
                 `;
                 
                 const partsQuery = `
                     SELECT wop.*, p.brand, p.item, p.part_number, p.description
                     FROM work_order_parts wop
                     JOIN parts p ON wop.part_id = p.part_id
-                    WHERE wop.work_order_id = ?
+                    WHERE wop.work_order_id = $1
                 `;
                 
                 const laborQuery = `
                     SELECT wol.*, l.labor_name, l.description, l.estimated_time_hours
                     FROM work_order_labor wol
                     JOIN labor l ON wol.labor_id = l.labor_id
-                    WHERE wol.work_order_id = ?
+                    WHERE wol.work_order_id = $1
                 `;
                 
                 const workOrderResult = await new Promise((resolve, reject) => {
@@ -2130,12 +1420,13 @@ app.put('/api/work-orders/:id/signature', async (req, res) => {
                 signature_type: signature_type
             });
         }
-    });
+    }
 });
 
 // ===== EMAIL SERVICE ENDPOINTS =====
 // Configure email service
-app.post('/api/email/configure', (req, res) => {
+app.post('/api/email/configure', async (req, res) => {
+    if (process.env.NODE_ENV === 'production') return res.status(403).json({error:'Configure RESEND_API_KEY and SHOP_EMAIL in Render environment settings.'});
     const { email, password, shopName } = req.body;
     
     if (!email || !password) {
@@ -2143,7 +1434,7 @@ app.post('/api/email/configure', (req, res) => {
     }
     
     try {
-        const success = emailService.configure({ email, password, shopName });
+        const success = await emailService.configure({ email, password, shopName });
         if (success) {
             res.json({ message: 'Email service configured successfully', email: email });
         } else {
@@ -2186,21 +1477,21 @@ app.post('/api/email/send-receipt/:workOrderId', async (req, res) => {
             FROM work_orders wo
             JOIN customers c ON wo.customer_id = c.customer_id
             JOIN vehicles v ON wo.vehicle_id = v.vehicle_id
-            WHERE wo.work_order_id = ?
+            WHERE wo.work_order_id = $1
         `;
         
         const partsQuery = `
             SELECT wop.*, p.brand, p.item, p.part_number, p.description
             FROM work_order_parts wop
             JOIN parts p ON wop.part_id = p.part_id
-            WHERE wop.work_order_id = ?
+            WHERE wop.work_order_id = $1
         `;
         
         const laborQuery = `
             SELECT wol.*, l.labor_name, l.description, l.estimated_time_hours
             FROM work_order_labor wol
             JOIN labor l ON wol.labor_id = l.labor_id
-            WHERE wol.work_order_id = ?
+            WHERE wol.work_order_id = $1
         `;
         
         // Execute all queries
@@ -2290,21 +1581,21 @@ app.post('/api/email/send-completion/:workOrderId', async (req, res) => {
             FROM work_orders wo
             JOIN customers c ON wo.customer_id = c.customer_id
             JOIN vehicles v ON wo.vehicle_id = v.vehicle_id
-            WHERE wo.work_order_id = ?
+            WHERE wo.work_order_id = $1
         `;
         
         const partsQuery = `
             SELECT wop.*, p.brand, p.item, p.part_number, p.description
             FROM work_order_parts wop
             JOIN parts p ON wop.part_id = p.part_id
-            WHERE wop.work_order_id = ?
+            WHERE wop.work_order_id = $1
         `;
         
         const laborQuery = `
             SELECT wol.*, l.labor_name, l.description, l.estimated_time_hours
             FROM work_order_labor wol
             JOIN labor l ON wol.labor_id = l.labor_id
-            WHERE wol.work_order_id = ?
+            WHERE wol.work_order_id = $1
         `;
         
         // Execute all queries
@@ -2382,6 +1673,7 @@ app.post('/api/email/send-completion/:workOrderId', async (req, res) => {
 
 // Clear email configuration
 app.delete('/api/email/clear', async (req, res) => {
+    if (process.env.NODE_ENV === 'production') return res.status(403).json({error:'Remove email credentials from Render environment settings.'});
     try {
         const success = await emailService.clearConfiguration();
         
@@ -2417,196 +1709,31 @@ app.get('/api/email/status', async (req, res) => {
     });
 });
 
-// ===== DATABASE MANAGEMENT =====
-// Get database counts for database management interface
-app.get('/api/database/counts', (req, res) => {
-    const queries = [
-        { key: 'customers', query: 'SELECT COUNT(*) as count FROM customers' },
-        { key: 'vehicles', query: 'SELECT COUNT(*) as count FROM vehicles' },
-        { key: 'parts', query: 'SELECT COUNT(*) as count FROM parts' },
-        { key: 'labor', query: 'SELECT COUNT(*) as count FROM labor' },
-        { key: 'workOrders', query: 'SELECT COUNT(*) as count FROM work_orders' },
-        { key: 'taxSettings', query: 'SELECT COUNT(*) as count FROM tax_settings' }
-    ];
-    
-    const counts = {};
-    let completed = 0;
-    
-    queries.forEach(({ key, query }) => {
-        db.query(query, (err, results) => {
-            if (err) {
-                console.error(`Error counting ${key}:`, err);
-                counts[key] = 0;
-            } else {
-                counts[key] = results[0].count;
-            }
-            
-            completed++;
-            if (completed === queries.length) {
-                res.json(counts);
-            }
-        });
-    });
+// Serve the Vite production build and support React Router refreshes.
+app.use('/api', (req,res) => res.status(404).json({error:'API route not found'}));
+const frontend = path.resolve(__dirname, '../frontend/dist');
+app.use(express.static(frontend));
+app.get('*', (req,res) => {
+    if (fs.existsSync(path.join(frontend,'index.html'))) return res.sendFile(path.join(frontend,'index.html'));
+    res.status(404).send('Frontend build missing. Run npm run build or use Vite dev server.');
 });
-
-// Delete selected databases - DANGEROUS OPERATION
-app.post('/api/database/delete', (req, res) => {
-    const { tables, confirmationKey } = req.body;
-    
-    // Security check - require double confirmation
-    if (confirmationKey !== 'DELETE_CONFIRMED_TWICE') {
-        return res.status(400).json({ error: 'Invalid confirmation key' });
-    }
-    
-    if (!tables || !Array.isArray(tables) || tables.length === 0) {
-        return res.status(400).json({ error: 'No tables specified for deletion' });
-    }
-    
-    // Map frontend table names to actual database tables
-    const tableMap = {
-        customers: {
-            tables: ['work_order_parts', 'work_order_labor', 'work_orders', 'vehicles', 'customers'],
-            description: 'Customers and all related data'
-        },
-        vehicles: {
-            tables: ['work_order_parts', 'work_order_labor', 'work_orders', 'vehicles'],
-            description: 'Vehicles and all related work orders'
-        },
-        parts: {
-            tables: ['work_order_parts', 'parts'],
-            description: 'Parts inventory and work order references'
-        },
-        labor: {
-            tables: ['work_order_labor', 'labor'],
-            description: 'Labor items and work order references'
-        },
-        workOrders: {
-            tables: ['work_order_parts', 'work_order_labor', 'work_orders'],
-            description: 'Work orders and all related data'
-        },
-        taxSettings: {
-            tables: ['tax_settings'],
-            description: 'Tax configuration settings'
-        }
-    };
-    
-    const results = {};
-    let completed = 0;
-    let hasError = false;
-    
-    // Process each table group
-    tables.forEach(tableKey => {
-        const tableInfo = tableMap[tableKey];
-        if (!tableInfo) {
-            results[tableKey] = { error: 'Unknown table key', rowsDeleted: 0 };
-            completed++;
-            return;
-        }
-        
-        if (tableInfo.customQuery) {
-            // Handle custom queries (like tax settings)
-            db.query(tableInfo.customQuery, (err, result) => {
-                if (err) {
-                    console.error(`Error deleting ${tableKey}:`, err);
-                    results[tableKey] = { 
-                        error: err.message, 
-                        rowsDeleted: 0,
-                        description: tableInfo.description
-                    };
-                    hasError = true;
-                } else {
-                    results[tableKey] = { 
-                        success: true, 
-                        rowsDeleted: result.affectedRows,
-                        description: tableInfo.description
-                    };
-                }
-                
-                completed++;
-                if (completed === tables.length) {
-                    if (hasError) {
-                        res.status(500).json({ error: 'Some deletions failed', results });
-                    } else {
-                        res.json({ message: 'Database deletion completed', results });
-                    }
-                }
-            });
-        } else {
-            // Handle table deletions (in reverse order to respect foreign keys)
-            let totalRowsDeleted = 0;
-            let tableCompleted = 0;
-            let tableError = false;
-            
-            tableInfo.tables.forEach(tableName => {
-                const deleteQuery = `DELETE FROM ${tableName}`;
-                
-                db.query(deleteQuery, (err, result) => {
-                    if (err) {
-                        console.error(`Error deleting from ${tableName}:`, err);
-                        if (!tableError) {
-                            results[tableKey] = { 
-                                error: `Failed to delete from ${tableName}: ${err.message}`, 
-                                rowsDeleted: totalRowsDeleted,
-                                description: tableInfo.description
-                            };
-                            tableError = true;
-                            hasError = true;
-                        }
-                    } else {
-                        totalRowsDeleted += result.affectedRows;
-                    }
-                    
-                    tableCompleted++;
-                    if (tableCompleted === tableInfo.tables.length) {
-                        if (!tableError) {
-                            results[tableKey] = { 
-                                success: true, 
-                                rowsDeleted: totalRowsDeleted,
-                                description: tableInfo.description
-                            };
-                        }
-                        
-                        completed++;
-                        if (completed === tables.length) {
-                            if (hasError) {
-                                res.status(500).json({ error: 'Some deletions failed', results });
-                            } else {
-                                res.json({ message: 'Database deletion completed', results });
-                            }
-                        }
-                    }
-                });
-            });
-        }
-    });
+app.use((error,req,res,next) => {
+    console.error('Request failed:',error.message);
+    if (!res.headersSent) res.status(error.status || 500).json({error:'Request failed'});
+    else next(error);
 });
-
-// Auto-load email configuration on startup
-(async () => {
-    try {
-        await emailService.autoLoadConfiguration();
-    } catch (error) {
-        console.error('Error auto-loading email configuration:', error);
+async function startServer() {
+    if (process.env.NODE_ENV === 'production' && (!process.env.SHOP_USERNAME || !process.env.SHOP_PASSWORD)) {
+        throw new Error('Configure SHOP_USERNAME and SHOP_PASSWORD before deploying');
     }
-})();
-
-function startServer() {
-    const server = app.listen(port, () => {
-        console.log(`Server running on port ${port}`);
-    });
-
-    server.on('error', (err) => {
-        if (err.code === 'EADDRINUSE') {
-            console.log(`Port ${port} is in use, trying another port...`);
-            port++;
-            server.close(() => { // Close the server that failed to start
-                startServer(); // Try again with the new port
-            });
-        } else {
-            console.error('Server error:', err);
-        }
-    });
+    await migrate();
+    const catalog = await db.pool.query('SELECT 1 FROM vehicle_reference LIMIT 1');
+    if (!catalog.rowCount) await require('./seed_comprehensive_vehicles')();
+    await emailService.autoLoadConfiguration();
+    return app.listen(port, '0.0.0.0', () => console.log('PalmExitGarage listening on port ' + port));
 }
-
-// Call startServer to begin listening
-startServer();
+if (require.main === module) startServer().catch(error => {
+    console.error('Startup failed:',error.message);
+    db.pool.end().finally(() => { process.exitCode = 1; });
+});
+module.exports = { app, startServer };

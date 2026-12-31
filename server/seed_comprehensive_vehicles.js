@@ -1,17 +1,5 @@
-const mysql = require('mysql2');
-const dbConfig = require('./config/database');
-require('dotenv').config();
-
-// Database connection
-const db = mysql.createConnection({
-    host: dbConfig.host,
-    port: dbConfig.port,
-    user: dbConfig.user,
-    password: dbConfig.password,
-    database: dbConfig.database
-});
-
-const seedComprehensiveVehicles = () => {
+const {pool,transaction}=require('./config/database');
+const seedComprehensiveVehicles = async () => {
     console.log('🚗 Seeding comprehensive vehicle reference database (2010-Present)...');
     console.log('=================================================================\n');
     
@@ -176,65 +164,14 @@ const seedComprehensiveVehicles = () => {
     console.log(`🏭 Makes: ${Object.keys(vehicleData).length}`);
     console.log('✅ Honda Crosstour models included (2010-2015)\n');
     
-    // Insert vehicles in batches to avoid overwhelming the database
-    const batchSize = 1000;
-    let currentBatch = 0;
-    
-    const insertBatch = (startIndex) => {
-        const endIndex = Math.min(startIndex + batchSize, vehicles.length);
-        const batch = vehicles.slice(startIndex, endIndex);
-        
-        if (batch.length === 0) {
-            console.log('\n🎉 Vehicle reference database seeding complete!');
-            console.log('================================================');
-            
-            // Get final counts
-            db.query('SELECT COUNT(*) as total FROM vehicle_reference', (err, result) => {
-                if (!err) {
-                    console.log(`📊 Total vehicles in database: ${result[0].total}`);
-                }
-                
-                // Check Honda Crosstour specifically
-                db.query('SELECT COUNT(*) as count FROM vehicle_reference WHERE make = "Honda" AND model LIKE "%Crosstour%"', (err, result) => {
-                    if (!err) {
-                        console.log(`🏎️  Honda Crosstour models: ${result[0].count}`);
-                    }
-                    
-                    console.log('\n✨ Ready to use in your vehicle selection forms!');
-                    db.end();
-                });
-            });
-            return;
-        }
-        
-        const query = 'INSERT INTO vehicle_reference (year, make, model) VALUES ? ON DUPLICATE KEY UPDATE make = VALUES(make)';
-        const values = batch.map(v => [v.year, v.make, v.model]);
-        
-        db.query(query, [values], (err, result) => {
-            if (err) {
-                console.error(`❌ Error inserting batch ${currentBatch + 1}:`, err.message);
-                return;
-            }
-            
-            currentBatch++;
-            const progress = Math.round((endIndex / vehicles.length) * 100);
-            console.log(`✅ Batch ${currentBatch} completed (${endIndex}/${vehicles.length} - ${progress}%)`);
-            
-            // Insert next batch
-            setTimeout(() => insertBatch(endIndex), 100); // Small delay to avoid overwhelming DB
-        });
-    };
-    
-    // Start inserting batches
-    insertBatch(0);
-};
 
-// Connect and seed
-db.connect((err) => {
-    if (err) {
-        console.error('❌ Database connection failed:', err.message);
-        return;
-    }
-    console.log('✅ Connected to MySQL database\n');
-    seedComprehensiveVehicles();
-});
+    await transaction(async client => {
+        for(let i=0;i<vehicles.length;i+=1000) {
+            const batch=vehicles.slice(i,i+1000);
+            await client.query('INSERT INTO vehicle_reference (year,make,model) SELECT * FROM unnest($1::integer[],$2::text[],$3::text[]) ON CONFLICT (make,model,year) DO NOTHING',[batch.map(v=>v.year),batch.map(v=>v.make),batch.map(v=>v.model)]);
+        }
+    });
+    console.log('Vehicle catalog ready');
+};
+if (require.main === module) seedComprehensiveVehicles().catch(error=>{console.error(error.message);process.exitCode=1;}).finally(()=>pool.end());
+module.exports=seedComprehensiveVehicles;

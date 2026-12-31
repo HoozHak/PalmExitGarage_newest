@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { getWorkOrderTimestamp } from '../utils/timeSettings.js';
 
-const API_BASE = 'http://localhost:5000/api';
+const API_BASE = '/api';
 
 function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWorkOrderCreated, onCancel, title = "Add Repair/Work Order" }) {
   const [parts, setParts] = useState([]);
@@ -45,7 +45,7 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
   // Listen for messages from signature window
   useEffect(() => {
     const handleMessage = (event) => {
-      if (event.data.type === 'WORK_ORDER_COMPLETED' && event.data.success) {
+      if (event.origin === window.location.origin && event.data?.type === 'WORK_ORDER_COMPLETED' && event.data.success) {
         // Work order was successfully created and signed
         if (onWorkOrderCreated) {
           onWorkOrderCreated({ work_order_id: event.data.workOrderId });
@@ -321,7 +321,7 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
       };
       
       // Open signature window FIRST (before creating work order)
-      openSignatureWindow(signatureData);
+      if (!openSignatureWindow(signatureData)) return;
       
       // Reset form after signature window opens
       setSelectedParts([{ part_id: '', quantity: 1 }]);
@@ -338,22 +338,23 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
   };
 
   const openSignatureWindow = (signatureData) => {
-    // Encode signature data for URL parameter
-    const encodedData = encodeURIComponent(JSON.stringify(signatureData));
-    
-    // Open the standalone signature page immediately (no delay to avoid popup blocker)
+    // Keep customer information out of URL history and Render access logs.
+    const token = crypto.randomUUID();
+    const key = 'palmexit-work-order:' + token;
+    sessionStorage.setItem(key, JSON.stringify(signatureData));
     const signatureWindow = window.open(
-      `/work-order-signature.html?data=${encodedData}`,
-      'WorkOrderSignature',
+      '/work-order-signature.html?token=' + token,
+      '_blank',
       'width=900,height=900,scrollbars=yes,resizable=yes,toolbar=no,menubar=no,status=no'
     );
-    
-    // Focus the signature window
     if (signatureWindow) {
       signatureWindow.focus();
-    } else {
-      alert('Please allow pop-ups for this site to open the signature window.');
+      setTimeout(() => sessionStorage.removeItem(key), 60000);
+      return true;
     }
+    sessionStorage.removeItem(key);
+    alert('Please allow pop-ups for this site to open the signature window.');
+    return false;
   };
 
   const totals = calculateTotals();

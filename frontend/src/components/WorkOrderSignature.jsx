@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import SignaturePad from './SignaturePad.jsx';
 
-const API_BASE = 'http://localhost:5000/api';
+const API_BASE = '/api';
 
 function WorkOrderSignature({ workOrderData, customerData, vehicleData }) {
   const [signature, setSignature] = useState(null);

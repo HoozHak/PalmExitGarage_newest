@@ -1,17 +1,5 @@
-const mysql = require('mysql2');
-const dbConfig = require('./config/database');
-require('dotenv').config();
-
-// Database connection
-const db = mysql.createConnection({
-    host: dbConfig.host,
-    port: dbConfig.port,
-    user: dbConfig.user,
-    password: dbConfig.password,
-    database: dbConfig.database
-});
-
-const seedAutoZoneParts = () => {
+const {pool,transaction}=require('./config/database');
+const seedAutoZoneParts = async () => {
     console.log('🔧 Seeding AutoZone Business Parts Database...');
     console.log('===============================================\n');
     
@@ -129,96 +117,12 @@ const seedAutoZoneParts = () => {
     });
     console.log();
     
-    // Insert parts in batches
-    const batchSize = 50;
-    let currentBatch = 0;
-    
-    const insertBatch = (startIndex) => {
-        const endIndex = Math.min(startIndex + batchSize, parts.length);
-        const batch = parts.slice(startIndex, endIndex);
-        
-        if (batch.length === 0) {
-            console.log('\n🎉 AutoZone Parts Database Seeding Complete!');
-            console.log('=============================================');
-            
-            // Get final counts by category
-            const categoryQuery = `
-                SELECT category, COUNT(*) as count, 
-                       MIN(cost_cents) as min_price, 
-                       MAX(cost_cents) as max_price,
-                       AVG(cost_cents) as avg_price
-                FROM parts 
-                GROUP BY category 
-                ORDER BY category
-            `;
-            
-            db.query(categoryQuery, (err, results) => {
-                if (!err) {
-                    console.log('\n📊 Parts Summary by Category:');
-                    console.log('============================');
-                    results.forEach(row => {
-                        console.log(`${row.category}: ${row.count} parts`);
-                        console.log(`   Price range: $${(row.min_price/100).toFixed(2)} - $${(row.max_price/100).toFixed(2)} (avg: $${(row.avg_price/100).toFixed(2)})`);
-                    });
-                }
-                
-                // Get total count
-                db.query('SELECT COUNT(*) as total FROM parts', (err, result) => {
-                    if (!err) {
-                        console.log(`\n✅ Total parts in database: ${result[0].total}`);
-                    }
-                    
-                    console.log('\n💼 Ready for professional automotive repair operations!');
-                    db.end();
-                });
-            });
-            return;
-        }
-        
-        const query = `
-            INSERT INTO parts (brand, item, part_number, cost_cents, category, description, in_stock) 
-            VALUES ? 
-            ON DUPLICATE KEY UPDATE 
-                cost_cents = VALUES(cost_cents), 
-                description = VALUES(description),
-                in_stock = VALUES(in_stock)
-        `;
-        
-        const values = batch.map(p => [
-            p.brand, 
-            p.item, 
-            p.part_number, 
-            p.cost_cents, 
-            p.category, 
-            p.description, 
-            true
-        ]);
-        
-        db.query(query, [values], (err, result) => {
-            if (err) {
-                console.error(`❌ Error inserting batch ${currentBatch + 1}:`, err.message);
-                return;
-            }
-            
-            currentBatch++;
-            const progress = Math.round((endIndex / parts.length) * 100);
-            console.log(`✅ Batch ${currentBatch} completed (${endIndex}/${parts.length} - ${progress}%)`);
-            
-            // Insert next batch
-            setTimeout(() => insertBatch(endIndex), 50);
-        });
-    };
-    
-    // Start inserting batches
-    insertBatch(0);
-};
 
-// Connect and seed
-db.connect((err) => {
-    if (err) {
-        console.error('❌ Database connection failed:', err.message);
-        return;
-    }
-    console.log('✅ Connected to MySQL database\n');
-    seedAutoZoneParts();
-});
+    await transaction(async client => {
+        for (const part of parts) {
+            await client.query('INSERT INTO parts (brand,item,part_number,cost_cents,cost_paid_cents,cost_charged_cents,category,description,quantity_on_hand) SELECT $1::varchar,$2::varchar,$3::varchar,$4::integer,$4::integer,$4::integer,$5::varchar,$6::text,0 WHERE NOT EXISTS (SELECT 1 FROM parts WHERE brand=$1::varchar AND part_number=$3::varchar)',[part.brand,part.item,part.part_number,part.cost_cents,part.category,part.description]);
+        }
+    });
+    console.log('Parts catalog ready (stock and actual costs must be entered)');
+};
+if (require.main === module) seedAutoZoneParts().catch(error=>{console.error(error.message);process.exitCode=1;}).finally(()=>pool.end());

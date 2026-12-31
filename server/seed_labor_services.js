@@ -1,15 +1,4 @@
-const mysql = require('mysql2');
-const dbConfig = require('./config/database');
-
-const db = mysql.createConnection({
-    host: dbConfig.host,
-    port: dbConfig.port,
-    user: dbConfig.user,
-    password: dbConfig.password,
-    database: dbConfig.database
-});
-
-// Common auto repair labor services with realistic pricing
+const {pool,transaction}=require('./config/database');
 const laborServices = [
     // Engine & Performance
     { labor_name: 'Oil Change & Filter', labor_cost_cents: 3999, category: 'Engine', description: 'Standard oil change with filter replacement', estimated_time_hours: 0.5 },
@@ -57,62 +46,13 @@ const laborServices = [
     { labor_name: 'Wiper Blade Replacement', labor_cost_cents: 1999, category: 'Maintenance', description: 'Replace windshield wiper blades', estimated_time_hours: 0.25 }
 ];
 
-db.connect((err) => {
-    if (err) {
-        console.error('Connection failed:', err.message);
-        process.exit(1);
-    }
-    
-    console.log('✅ Connected to MySQL database\n');
-    console.log('🔧 Seeding labor services database...\n');
-    console.log('═══════════════════════════════════════════════════════════════\n');
-    
-    let completed = 0;
-    let inserted = 0;
-    
-    laborServices.forEach((service) => {
-        const query = `
-            INSERT INTO labor (labor_name, labor_cost_cents, category, description, estimated_time_hours)
-            VALUES (?, ?, ?, ?, ?)
-        `;
-        
-        db.query(query, [
-            service.labor_name,
-            service.labor_cost_cents,
-            service.category,
-            service.description,
-            service.estimated_time_hours
-        ], (err) => {
-            completed++;
-            
-            if (err) {
-                console.error(`❌ Error adding ${service.labor_name}:`, err.message);
-            } else {
-                inserted++;
-                console.log(`✓ ${service.labor_name} - $${(service.labor_cost_cents / 100).toFixed(2)}`);
-            }
-            
-            if (completed === laborServices.length) {
-                console.log('\n═══════════════════════════════════════════════════════════════');
-                console.log(`\n🎉 Labor Services Seeding Complete!\n`);
-                console.log(`📊 Summary:`);
-                console.log(`   • Total services added: ${inserted}`);
-                console.log(`   • Categories: Engine, Brakes, Suspension, Electrical, Cooling, Transmission, HVAC, Inspection, Maintenance\n`);
-                
-                // Show category breakdown
-                const categoryCount = {};
-                laborServices.forEach(s => {
-                    categoryCount[s.category] = (categoryCount[s.category] || 0) + 1;
-                });
-                
-                console.log('📋 Services by Category:');
-                Object.entries(categoryCount).forEach(([cat, count]) => {
-                    console.log(`   • ${cat}: ${count} services`);
-                });
-                
-                console.log('\n✨ Ready for your presentation!\n');
-                db.end();
-            }
-        });
+
+async function seedLabor() {
+    await transaction(async client => {
+        for (const service of laborServices) {
+            await client.query('INSERT INTO labor (labor_name,labor_cost_cents,category,description,estimated_time_hours) SELECT $1::varchar,$2::integer,$3::varchar,$4::text,$5::numeric WHERE NOT EXISTS (SELECT 1 FROM labor WHERE labor_name=$1::varchar)',[service.labor_name,service.labor_cost_cents,service.category,service.description,service.estimated_time_hours]);
+        }
     });
-});
+    console.log('Labor catalog ready');
+}
+if (require.main === module) seedLabor().catch(error=>{console.error(error.message);process.exitCode=1;}).finally(()=>pool.end());

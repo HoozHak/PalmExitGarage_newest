@@ -552,7 +552,7 @@
                     signed_date: new Date().toISOString()
                 };
                 
-                const response = await fetch('http://localhost:5000/api/work-orders', {
+                const response = await fetch('/api/work-orders', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -563,8 +563,8 @@
                 if (response.ok) {
                     const result = await response.json();
                     const successMessage = signatureType === 'typed' 
-                        ? `Work order #${result.work_order_id} created and electronically signed successfully! Your typed signature has been recorded and you will receive a copy for your records.`
-                        : `Work order #${result.work_order_id} created and signed successfully! You will receive a copy for your records.`;
+                        ? `Work order #${result.work_order_id} created and electronically signed successfully! Your typed signature has been recorded.`
+                        : `Work order #${result.work_order_id} created and signed successfully!`;
                     alert(successMessage);
                     
                     // Notify parent window that work order was created successfully
@@ -573,7 +573,7 @@
                             type: 'WORK_ORDER_COMPLETED',
                             workOrderId: result.work_order_id,
                             success: true
-                        }, '*');
+                        }, window.location.origin);
                     }
                     
                     window.close();
@@ -628,12 +628,14 @@
             if (data.workOrderData.parts && data.workOrderData.parts.length > 0) {
                 partsList.innerHTML = '';
                 data.workOrderData.parts.forEach(part => {
-                    partsList.innerHTML += `
-                        <div class="item-row">
-                            <span>${part.brand} - ${part.item} (Qty: ${part.quantity})</span>
-                            <span>${formatCurrency(part.cost_cents * part.quantity)}</span>
-                        </div>
-                    `;
+                    const row = document.createElement('div');
+                    row.className = 'item-row';
+                    const label = document.createElement('span');
+                    label.textContent = part.brand + ' - ' + part.item + ' (Qty: ' + part.quantity + ')';
+                    const price = document.createElement('span');
+                    price.textContent = formatCurrency(part.cost_cents * part.quantity);
+                    row.append(label, price);
+                    partsList.append(row);
                 });
             } else {
                 document.getElementById('parts-section').style.display = 'none';
@@ -644,12 +646,14 @@
             if (data.workOrderData.labor && data.workOrderData.labor.length > 0) {
                 laborList.innerHTML = '';
                 data.workOrderData.labor.forEach(labor => {
-                    laborList.innerHTML += `
-                        <div class="item-row">
-                            <span>${labor.labor_name} (${labor.quantity} hrs)</span>
-                            <span>${formatCurrency(labor.cost_cents * labor.quantity)}</span>
-                        </div>
-                    `;
+                    const row = document.createElement('div');
+                    row.className = 'item-row';
+                    const label = document.createElement('span');
+                    label.textContent = labor.labor_name + ' (' + labor.quantity + ' hrs)';
+                    const price = document.createElement('span');
+                    price.textContent = formatCurrency(labor.cost_cents * labor.quantity);
+                    row.append(label, price);
+                    laborList.append(row);
                 });
             } else {
                 document.getElementById('labor-section').style.display = 'none';
@@ -678,45 +682,21 @@
             document.getElementById('main-content').style.display = 'block';
         }
 
-        // Get data from URL parameters (passed from parent window)
+        // Load data from the cloned, same-origin session storage.
         window.addEventListener('load', function() {
-            const urlParams = new URLSearchParams(window.location.search);
-            const dataParam = urlParams.get('data');
-            
-            console.log('Full URL:', window.location.href);
-            console.log('Search params:', window.location.search);
-            console.log('Data param exists:', dataParam ? 'YES' : 'NO');
-            
-            if (dataParam) {
-                console.log('Raw data param (first 200 chars):', dataParam.substring(0, 200));
-                try {
-                    const decodedData = decodeURIComponent(dataParam);
-                    console.log('Decoded data (first 200 chars):', decodedData.substring(0, 200));
-                    
-                    const data = JSON.parse(decodedData);
-                    console.log('Successfully parsed data:', data);
-                    loadWorkOrderData(data);
-                } catch (error) {
-                    console.error('Error parsing data:', error);
-                    console.error('Raw dataParam:', dataParam);
-                    document.getElementById('loading').innerHTML = `
-                        <div style="color: red; text-align: left;">
-                            <h3>Error loading work order data</h3>
-                            <p><strong>Error:</strong> ${error.message}</p>
-                            <p><strong>URL:</strong> ${window.location.href}</p>
-                            <p><strong>Data param exists:</strong> ${dataParam ? 'YES' : 'NO'}</p>
-                            ${dataParam ? `<p><strong>Data (first 200 chars):</strong> ${dataParam.substring(0, 200)}...</p>` : ''}
-                        </div>
-                    `;
-                }
-            } else {
-                document.getElementById('loading').innerHTML = `
-                    <div style="color: orange; text-align: left;">
-                        <h3>No work order data provided</h3>
-                        <p><strong>Full URL:</strong> ${window.location.href}</p>
-                        <p><strong>Search params:</strong> ${window.location.search}</p>
-                    </div>
-                `;
+            const token = new URLSearchParams(window.location.search).get('token');
+            const key = 'palmexit-work-order:' + token;
+            try {
+                const raw = sessionStorage.getItem(key);
+                sessionStorage.removeItem(key);
+                if (window.opener && window.opener.location.origin === window.location.origin)
+                    window.opener.sessionStorage.removeItem(key);
+                history.replaceState(null, '', window.location.pathname);
+                if (!raw) throw new Error('No work order found');
+                loadWorkOrderData(JSON.parse(raw));
+            } catch {
+                document.getElementById('loading').textContent =
+                    'Unable to load the work order. Close this window and reopen it from the shop app.';
             }
         });
     </script>

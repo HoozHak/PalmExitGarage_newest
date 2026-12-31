@@ -1,6 +1,5 @@
 import React from 'react';
 import { Routes, Route, useNavigate } from 'react-router-dom';
-import logo from './assets/PalmExitLogo.png';
 import Estimate from './pages/Estimate.jsx';
 import AddCustomer from './components/AddCustomer.jsx';
 import AddVehicle from './components/AddVehicle.jsx';
@@ -35,32 +34,16 @@ function Home(){
     }}>
       <header style={{ marginBottom: '40px', textAlign: 'center' }}>
         <img 
-          src={logo} 
-          alt="Palm Exit Garage" 
+          src="/logo.svg" 
+          alt="D.H. Motorworks" 
           style={{ 
-            maxWidth: '320px', 
-            maxHeight: '320px',
+            maxWidth: '340px', 
+            maxHeight: '120px',
             width: 'auto',
             height: 'auto',
             marginBottom: '20px'
           }} 
-          onError={(e) => {
-            // Fallback to text if image doesn't load
-            e.target.style.display = 'none';
-            e.target.nextSibling.style.display = 'block';
-          }}
         />
-        <div style={{ 
-          fontSize: '48px', 
-          fontWeight: 'bold', 
-          textAlign: 'center',
-          color: '#FFD329',
-          fontFamily: 'Arial, sans-serif',
-          textShadow: '2px 2px 4px rgba(0,0,0,0.5)',
-          display: 'none' // Hidden by default, shown if image fails
-        }}>
-          🏁 PalmExitGarage 🔧
-        </div>
         <div style={{ 
           fontSize: '18px', 
           textAlign: 'center',

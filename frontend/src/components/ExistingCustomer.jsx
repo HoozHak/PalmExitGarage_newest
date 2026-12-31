@@ -4,7 +4,7 @@ import Navigation from './Navigation.jsx';
 import WorkOrderForm from './WorkOrderForm.jsx';
 import WorkOrderDetail from './WorkOrderDetail.jsx';
 
-const API_BASE = 'http://localhost:5000/api';
+const API_BASE = '/api';
 
 function ExistingCustomer() {
   const navigate = useNavigate();

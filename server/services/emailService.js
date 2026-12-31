@@ -9,11 +9,32 @@ class EmailService {
 
   // Auto-load configuration on startup (if exists)
   async autoLoadConfiguration() {
+    if (process.env.RESEND_API_KEY && process.env.SHOP_EMAIL) {
+      this.shopName = process.env.SHOP_NAME || 'D.H. Motorworks';
+      this.shopEmail = process.env.SHOP_EMAIL;
+      this.transporter = {
+        sendMail: async ({from,to,subject,html}) => {
+          const response = await fetch('https://api.resend.com/emails', {
+            method: 'POST',
+            headers: {Authorization: 'Bearer ' + process.env.RESEND_API_KEY, 'Content-Type': 'application/json'},
+            body: JSON.stringify({from,to:Array.isArray(to)?to:[to],subject,html}),
+            signal: AbortSignal.timeout(15000)
+          });
+          const result = await response.json();
+          if (!response.ok || !result.id) throw new Error('Email provider rejected message (HTTP ' + response.status + ')');
+          return {messageId:result.id};
+        },
+        verify: async () => true
+      };
+      this.isConfigured = true;
+      return {email:this.shopEmail,shopName:this.shopName};
+    }
+    if (process.env.NODE_ENV === 'production') return null;
     try {
       const savedConfig = await configStore.loadEmailConfig();
       if (savedConfig && savedConfig.email) {
         this.shopEmail = savedConfig.email;
-        this.shopName = savedConfig.shopName || 'Palm Exit Garage';
+        this.shopName = savedConfig.shopName || "D.H. Motorworks";
         this.hasSavedConfig = true;
         
         // Try to load saved password
@@ -57,7 +78,7 @@ class EmailService {
       
       this.isConfigured = true;
       this.shopEmail = emailConfig.email;
-      this.shopName = emailConfig.shopName || 'Palm Exit Garage';
+      this.shopName = emailConfig.shopName || "D.H. Motorworks";
       this.hasSavedConfig = true;
       
       // Save configuration to persistent storage (including encrypted password)

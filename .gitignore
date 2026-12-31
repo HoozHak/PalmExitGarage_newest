@@ -43,3 +43,6 @@ yarn-error.log*
 # OS generated files
 ehthumbs.db
 Desktop.ini
+server/config/email-config.json
+server/.env.*
+!server/.env.example

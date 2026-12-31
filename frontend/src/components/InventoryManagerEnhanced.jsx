@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Navigation from './Navigation.jsx';
 
-const API_BASE = 'http://localhost:5000/api';
+const API_BASE = '/api';
 
 function InventoryManagerEnhanced() {
   const navigate = useNavigate();
@@ -2221,7 +2221,7 @@ function InventoryManagerEnhanced() {
                 }}>
                   <button
                     onClick={handleBackupDatabases}
-                    disabled={isBackingUp || Object.values(selectedDatabases).every(v => !v)}
+                    disabled={true}
                     style={{
                       backgroundColor: isBackingUp ? '#666' : '#4CAF50',
                       color: 'white',
@@ -2243,7 +2243,7 @@ function InventoryManagerEnhanced() {
                     ) : (
                       <span>
                         <span style={{ marginRight: '8px' }}>💾</span>
-                        Backup Selected Databases
+                        Backups managed in Neon / PostgreSQL
                       </span>
                     )}
                   </button>
@@ -2341,7 +2341,7 @@ function InventoryManagerEnhanced() {
                   fontSize: '14px',
                   marginBottom: '15px'
                 }}>
-                  Select a backup to restore your databases. Located in: {backupPath || 'Documents/PalmExitGarage_Backups'}
+                  Use the Neon console or pg_restore for recovery. {backupPath || 'Neon Console / PostgreSQL pg_dump'}
                 </p>
                 
                 {availableBackups.length === 0 ? (
@@ -2353,7 +2353,7 @@ function InventoryManagerEnhanced() {
                     color: '#999'
                   }}>
                     <div style={{ fontSize: '48px', marginBottom: '10px' }}>📁</div>
-                    <div>No backups found. Create a backup first!</div>
+                    <div>Local SQL backup/restore has been retired. See the deployment guide for PostgreSQL recovery.</div>
                   </div>
                 ) : (
                   <div>

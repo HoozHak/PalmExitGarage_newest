@@ -1,305 +1,96 @@
-# PalmExitGarage - Professional Auto Repair Management System
+# PalmExitGarage / D.H. Motorworks
 
-**A complete, portable auto repair shop management system with comprehensive vehicle database, professional parts catalog, and automated workflow.**
+A private shop management application built with PostgreSQL, Express, React and Node.js (PERN). The existing D.H. Motorworks branding and React screens are retained.
 
+## Architecture
 
----
+- React and Vite build the browser interface in `frontend`.
+- Express and Node.js serve the frontend and JSON API from a single Render web service.
+- PostgreSQL on Neon stores shop records. The `pg` pool uses a server-only `DATABASE_URL`.
+- All frontend requests use relative `/api` URLs. Vite proxies those requests in development, and Express handles them directly in production.
+- The PostgreSQL schema is initialized on startup using an idempotent transaction. An empty vehicle catalog is populated with the existing reference data.
 
-## Key Features
+## Run locally
 
-- Portable installation runs on any Windows machine
-- Complete database: 6,057 vehicles (2010-2025) and 88 professional parts
-- AutoZone business pricing with Honda Crosstour coverage
-- Automated installer handles Node.js, Docker, and all dependencies
-- Automatic inventory management with intelligent deduction system
-- Automatic customer email notifications
-- Professional business reporting and analytics
-- Database backup and restore functionality
-- Vehicle mileage tracking with automatic updates
-- Modern React-based web interface
+Use Node.js 22 or 24. Create a PostgreSQL database. If using Docker Desktop, create a root `.env` containing a unique `POSTGRES_PASSWORD`, then run `docker compose up -d db`. The new compose setup creates a separate PostgreSQL volume. It does not modify the previous MySQL data volume.
 
----
+Copy `server/.env.example` to `server/.env`. Set `DATABASE_URL` to your local PostgreSQL connection string or the dedicated Neon development database.
 
-## Quick Start
+From the project root:
 
-### Option 1: Portable Installation (Recommended)
-1. Copy the `PalmExitGarage` folder to your computer
-2. **Right-click** `deployment\INSTALL_PALMEXITGARAGE.bat`
-3. Select **"Run as administrator"**
-4. Follow the prompts - everything installs automatically!
-5. Use the desktop shortcut to start PalmExitGarage
-
-### Option 2: Development Setup
-```bash
-# Clone and setup
-git clone <repository-url>
-cd PalmExitGarage
-
-# Start database
-docker-compose up -d
-
-# Install dependencies
-cd server && npm install
-cd ../frontend && npm install
-
-# Start services
-cd ../server && npm start
-cd ../frontend && npm run dev
+```powershell
+npm ci --prefix server
+npm ci --prefix frontend
+npm run migrate
 ```
 
-**Access the application at:** http://localhost:5174
+Run these in two terminals:
 
----
-
-## System Architecture
-
-### Technology Stack
-- **Frontend**: React 18 + Vite + Modern CSS
-- **Backend**: Node.js + Express + RESTful APIs
-- **Database**: MySQL 8.0 in Docker container
-- **Email**: Nodemailer with Gmail SMTP
-- **Deployment**: Docker + Portable Windows installers
-
-### Database Content
-| Component | Count | Description |
-|-----------|-------|-------------|
-| **Vehicles** | 6,057 | Complete 2010-2025 vehicle database |
-| **Honda Crosstour** | 24 | All variants (2010-2015) |
-| **Professional Parts** | 88 | AutoZone business pricing |
-| **Brands** | 27 | Major automotive manufacturers |
-| **Categories** | 11 | Engine, Brakes, Suspension, etc. |
-
----
-
-## Professional Features
-
-### Customer & Vehicle Management
-- Complete CRUD operations: Add, view, edit, and delete customers
-- Cascade deletion: Removing customers automatically deletes associated vehicles and work orders
-- Advanced search: Find customers by name, phone, email, or ID
-- Vehicle integration: Comprehensive make/model/year lookup from 6,000+ database
-- Service history: Complete tracking of customer relationship and work history
-- Data integrity: Confirmation prompts prevent accidental data loss
-
-### Work Orders & Estimates
-- Professional work order creation with parts and labor
-- Status workflow: `Estimate → Approved → Started → Complete`
-- **Enforced workflow validation**: Cannot skip "Approved" status (prevents inventory tracking errors)
-- Automatic inventory deduction when estimates are approved
-- Double-deduction prevention with database tracking
-- **Vehicle mileage tracking**: Automatically updates vehicle records with current mileage
-- Digital signature capture (drawn or typed)
-- Automatic tax calculations and professional receipts
-- Print and email functionality
-
-### Inventory & Parts Management
-- 88 professional parts with AutoZone business pricing
-- Real-time inventory tracking and stock management
-- Automatic inventory deduction when work orders are approved
-- Intelligent deduction prevention (no double-deduction)
-- 11 categories: Engine, Brakes, Suspension, Electrical, Fluids, etc.
-- Quality brands: ACDelco, Bosch, Wagner, Monroe, Mobil 1, Interstate
-- Database management: Professional database administration with selective deletion capabilities
-
-### Email Automation
-- Automatic notifications when work orders are completed
-- Professional HTML email templates with shop branding
-- Gmail SMTP integration with App Password support
-- Receipt generation and delivery
-
-### Intelligent Inventory Management
-- Automatic parts deduction when work orders are approved
-- Smart tracking prevents double-deduction of inventory
-- Database-level tracking of inventory deduction status
-- Real-time inventory updates and stock management
-- Negative inventory prevention (minimum quantity: 0)
-
-### Business Reports & Analytics
-- **Comprehensive reporting system**: Parts profit, labor revenue, and California tax reporting
-- **Date range filtering**: Generate reports for any custom period
-- **Multi-format output**: Preview, print, or email reports directly from the application
-- **Professional formatting**: Business-ready HTML reports with detailed breakdowns
-- **Parts profit analysis**: Track revenue, costs, and profit margins by part
-- **Labor analysis**: Monitor hours worked and revenue by service type
-- **Tax compliance**: California tax collection summaries for state reporting
-
-### Database Management & Backup
-- Professional database administration with secure deletion controls
-- **Database backup system**: Export selected tables to timestamped SQL files
-- **Easy restoration**: Browse and restore from previous backups with one click
-- **Backup location**: Automatic storage in Documents/PalmExitGarage_Backups folder
-- Selective database deletion - Choose specific tables to clear (Customers, Vehicles, Parts, etc.)
-- Dual-confirmation safety - Multiple confirmation prompts prevent accidental data loss
-- Smart relationship handling - Respects foreign key constraints and dependent data
-- Complete database status - Real-time record counts and system overview
-
-### Comprehensive Vehicle Database
-- 6,057 vehicle combinations covering 2010-2025
-- 27 major brands: Honda, Toyota, Ford, Chevrolet, BMW, Mercedes-Benz, Audi, and more
-- Honda Crosstour: Complete coverage (2010-2015) including EX, EX-L, EX-L V6
-- Accurate production year tracking and discontinued model handling
-
----
-
-## Target Users
-
-- **Small to medium auto repair shops**
-- **Independent mechanics**
-- **Mobile repair services**
-- **Fleet maintenance operations**
-- **Automotive service centers**
-
----
-
-## Usage Workflow
-
-### Customer & Work Order Management
-1. **Customer Operations**: Add, edit, search, or delete customers with full data validation
-2. **Vehicle Management**: Add vehicles from 6,000+ database, edit details, automatic deletion with customer
-3. **Work Order Creation**: Build estimates with professional parts catalog + labor services
-4. **Status Workflow**: Track progress through Estimate → Approved → Started → Complete
-5. **Inventory Control**: Automatic parts deduction when estimates are approved, with prevention of double-deduction
-6. **Data Safety**: Cascade deletion with confirmation - removing customers cleans up all related data
-7. **Email Automation**: Customers receive professional pickup notifications when work is complete
-
-### Professional Parts Selection
-- Browse by category (Engine, Brakes, Suspension, etc.)
-- Search by brand, part number, or description
-- Realistic AutoZone business pricing
-- Automatic cost calculations and markup
-
----
-
-## Project Structure
-
-```
-PalmExitGarage/
-├── deployment/                    # Portable Installation System
-│   ├── INSTALL_PALMEXITGARAGE.bat   # Main installer
-│   ├── START_PALMEXITGARAGE.bat     # Application launcher
-│   ├── database_backup/             # Complete database backup
-│   ├── install_nodejs.bat           # Node.js auto-installer
-│   ├── install_docker.bat           # Docker Desktop installer
-│   └── README.md                    # Installation guide
-├── frontend/                      # React Application
-│   ├── src/                        # React components and logic
-│   ├── package.json                # Frontend dependencies
-│   └── vite.config.js              # Build configuration
-├── server/                        # Node.js Backend
-│   ├── index.js                    # Main server file
-│   ├── config/database.js          # Database configuration
-│   ├── migrate.js                  # Database schema setup
-│   ├── migrations/                 # Database migration scripts
-│   ├── seed_comprehensive_vehicles.js  # Vehicle database seeder
-│   ├── seed_autozone_parts.js      # Parts catalog seeder
-│   └── package.json               # Backend dependencies
-├── docker-compose.yml             # Database container config
-├── LICENSE                        # MIT License
-├── README.md                      # This file
-└── .gitignore                     # Git ignore rules
+```powershell
+npm run dev --prefix server
+npm run dev --prefix frontend
 ```
 
----
+Open http://localhost:5174. The API is on port 5000. To test the production build locally:
 
-## Configuration
+```powershell
+npm run build --prefix frontend
+npm start
+```
 
-### Database Settings
-- **Database**: `palmexitgarage` 
-- **Container**: `palmexitgarage-db`
-- **Volume**: `palmexitgarage_db_data`
-- **Port**: 3308 (external) → 3306 (internal)
+Open http://localhost:5000.
 
-### Application Ports
-- **Frontend**: http://localhost:5174
-- **Backend API**: http://localhost:5000
-- **Database**: localhost:3308
+Optional catalog seeds are separate commands:
 
-### Email Configuration
-1. Go to **Settings** in the application
-2. **Enable 2-Factor Authentication** on your Gmail account
-3. **Create an App Password**: Visit https://myaccount.google.com/apppasswords
-4. Enter Gmail address and 16-character App Password in settings
-5. Configure shop name and branding
-6. Test email functionality with test button
-7. Email work order receipts and business reports to customers
+```powershell
+npm run seed-vehicles --prefix server
+npm run seed-labor --prefix server
+npm run seed-parts --prefix server
+```
 
----
+The vehicle seed is safe to repeat. Labor and parts seeds skip existing matching entries. They are example catalogs, so confirm pricing, wholesale cost and inventory before using them for actual customer billing.
 
-## Deployment Options
+## Neon database
 
-### 1. Portable Installation (End Users)
-- Complete Windows installer with all dependencies
-- Downloads and installs Node.js and Docker Desktop
-- Sets up database with all professional data
-- Creates desktop shortcuts and Start Menu entries
+1. Sign into https://console.neon.tech and create a dedicated project/database for PalmExitGarage.
+2. Select Connect and copy the pooled PostgreSQL connection URL. Keep it private and use the server environment only.
+3. Set `DATABASE_URL` in Render to that URL. The backend validates PostgreSQL URLs and requires verified TLS for Neon.
+4. The backend applies `server/schema.sql` and seeds the vehicle reference catalog on its first startup.
 
-### 2. Development Environment
-- Docker-based MySQL database
-- Hot-reload development servers
-- Separate frontend and backend processes
+The schema includes customer and vehicle records, vehicle reference, inventory/parts, labor, work orders, itemized parts and labor, signatures and tax settings.
 
-### 3. Production Deployment
-- Docker containerization ready
-- Environment variable configuration
-- SSL/HTTPS support ready
-- Load balancer compatible
+### Existing MySQL records
 
----
+The earlier project used MySQL. Existing customer records, vehicles, work orders, and inventory have not been transferred by this code conversion. Preserve the old MySQL volume and make a backup before attempting any import. Export and transform those records into the new PostgreSQL schema, preserving foreign keys and identities, then validate record counts and totals in a separate test database before using production. The vehicle reference identifier is now `id`; prices remain integer cents. Do not import the local MySQL backup SQL directly into PostgreSQL.
 
-## Security & Data Safety Features
+## Render deployment
 
-### Security
-- SQL injection prevention with parameterized queries
-- Input validation and sanitization on all forms
-- Secure email configuration with Gmail App Password support
-- CORS protection for API endpoints
-- Environment variables for sensitive data protection
+Use a single Render Node Web Service with the GitHub repository for this project. `render.yaml` describes the service and free plan; review the plan before deployment. Alternatively create a Web Service manually with the following fields.
 
-### Data Safety
-- Cascade deletion protection - Smart deletion of related records
-- Confirmation prompts - Users must type "DELETE" to confirm customer removal
-- Data integrity - Foreign key constraints prevent orphaned records
-- Audit logging - Server logs all customer deletion activities
-- Backup integration - Database export includes all professional data
+| Setting | Value |
+| --- | --- |
+| Root directory | Repository root |
+| Build command | `npm run build` |
+| Start command | `npm start` |
+| Health check | `/api/health` |
+| NODE_ENV | production |
+| NODE_VERSION | 22.22.0 |
+| DATABASE_URL | Dedicated Neon connection string |
+| SHOP_USERNAME | Your private shop username |
+| SHOP_PASSWORD | A unique strong shop password |
 
----
+The Render port is provided through its environment. The compiled React application is served by Express, including browser refreshes on nested routes. Production access requires the username and password on both the website and API. The public health endpoint reveals only service status. Do not deploy the app without HTTPS, shop access configured, and a password known only to authorized employees.
 
-## Support & Documentation
+### Optional email
 
-### Installation Support
-- See `deployment/README.md` for detailed installation instructions
-- Troubleshooting guide included in installer package
-- System requirements and compatibility information
+Create a Resend account and verify a sender domain before sending receipts. Set `RESEND_API_KEY`, `SHOP_EMAIL` (verified sender), and optionally `SHOP_NAME` in the Render service environment. The app will use Resend over HTTPS, avoiding SMTP port restrictions. Local development retains the existing Gmail settings workflow. Production email secrets are managed in Render, so browser email configuration/clear is disabled in production.
 
-### Development
-- Clean, documented codebase with modern practices
-- RESTful API architecture
-- Component-based React frontend
-- Professional database design
+### Backups and records
 
----
+The old file-based MySQL backup/restore endpoints were unsafe for a hosted server and are retired. Use Neon restore capabilities (depending on your plan), or PostgreSQL `pg_dump` and `pg_restore` using a direct database connection. Store backups privately. Do not restore old MySQL backups into PostgreSQL. The inventory screen still supports counts and explicitly confirmed record deletion; deletes can cascade to the linked orders.
 
-## What Makes This Special
+## Validation
 
-1. Complete Solution: Not just a framework - a complete, working auto repair system
-2. Professional Data: Real AutoZone pricing, comprehensive vehicle database
-3. Truly Portable: One installer handles everything from Node.js to final setup
-4. Industry Ready: Built for real auto repair shops with realistic data
-5. Modern Stack: Latest technologies with professional development practices
-6. Business Automation: Automatic customer communications and workflow
+The integration test requires the isolated PostgreSQL test instance at 127.0.0.1:55432. It creates synthetic records only and must never point at the shop's real database. It covers schema setup, authentication, React route serving, customer and vehicle CRUD, vehicle catalog, stock, labor, tax, estimates, approval and signature inventory deductions, concurrent approvals, failed order rollback, reports, and deletion. Build the React frontend before running it.
 
----
-
-## License
-
-This project, [Palm Exit Garage](https://github.com/HoozHak/PalmExitGarage), is licensed under the MIT License.  
-
-Copyright (c) 2025 Coty O'Dea (GitHub: [HoozHak](https://github.com/HoozHak))
-
-You are free to use, modify, and distribute this project, but **please give proper attribution** by linking back to this repository and crediting the author.
-
----
-
-Ready to streamline your auto repair business? Get started with the portable installer.
-
-Copyright 2025 PalmExitGarage - Professional Auto Repair Shop Management System
+The old MySQL-specific scripts, saved email config, and flash-drive installer files from the original working directory are intentionally excluded from this PERN repair. The original project retains them until a reviewed transfer. Rotate any database or email credentials previously tracked in Git.

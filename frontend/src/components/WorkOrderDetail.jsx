@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 
-const API_BASE = 'http://localhost:5000/api';
+const API_BASE = '/api';
 
 function WorkOrderDetail({ workOrderId, onClose, onDeleted, onStatusChanged }) {
   const [workOrderData, setWorkOrderData] = useState(null);

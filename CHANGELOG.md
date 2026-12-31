@@ -1,4 +1,51 @@
-# PalmExitGarage - Changelog
+# D.H. Motorworks - Changelog
+
+## Version 2.0.0 - D.H. Motorworks Rebranding (2026-11-08)
+
+### Major Rebrand & Infrastructure Modernization
+
+#### Complete Rebranding
+- **New Name**: PalmExitGarage → D.H. Motorworks
+- **New Logo**: Professional horizontal logo with gear/wrench icon and "on Kendall" tagline in yellow (#FFD700) and black (#1a1a1a)
+- **Updated Branding**: All UI components, documentation, and email templates
+- **Repository**: Migrated to https://github.com/HoozHak/DHMotorworks
+
+#### Cloud-Ready Architecture
+- **Deployment Platform**: Ready for Render (Static Site + Web Service)
+- **Database Migration Path**: MySQL → PostgreSQL (Neon serverless)
+- **Email Service**: Prepared for Resend API (replacing Gmail SMTP)
+- **Environment Variables**: Production-ready configuration system
+
+#### Visual Updates
+- New SVG logo with gear and wrench design
+- Consistent yellow/black color theme throughout application
+- Updated favicon and meta tags
+- Professional branding in all components
+
+#### Documentation Overhaul
+- Complete README rewrite with cloud deployment guide
+- Render + Neon deployment instructions
+- Migration guide from PalmExitGarage
+- Updated project structure documentation
+
+#### Technical Changes
+- Package names updated to `dhmotorworks-*`
+- Database name: `palmexitgarage` → `dhmotorworks`
+- Container name: `palmexitgarage-db` → `dhmotorworks-db`
+- Shop name defaults: "Palm Exit Garage" → "D.H. Motorworks"
+- Backup folder: `PalmExitGarage_Backups` → `DHMotorworks_Backups`
+
+### Upcoming Features (Phase 2+)
+- Resend email integration
+- PostgreSQL migration
+- Neon database deployment
+- Render hosting setup
+- Privacy policy compliance
+- Automated email workflows
+- Mobile-responsive improvements
+- Onboarding wizard
+
+---
 
 ## Version 1.1.0 - Inventory Management Release (2025-09-30)
 
@@ -128,4 +175,4 @@ The new Database Management feature includes powerful deletion capabilities. Ple
 
 ---
 
-© 2025 PalmExitGarage - Professional Auto Repair Shop Management System
+© 2026 D.H. Motorworks - Professional Auto Repair Shop Management System
