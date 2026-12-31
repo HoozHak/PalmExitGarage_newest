@@ -267,7 +267,7 @@ function Reports() {
               <td>${formatCurrency(data.taxReport.total_taxable_sales)}</td>
             </tr>
             <tr>
-              <td>Total Tax Collected</td>
+              <td>Sales Tax on Orders</td>
               <td>${formatCurrency(data.taxReport.total_tax_collected)}</td>
             </tr>
             <tr>
@@ -445,7 +445,7 @@ function Reports() {
                     <div>
                       <div style={{ fontWeight: 'bold', fontSize: '16px' }}>🏛️ California Tax Information</div>
                       <div style={{ fontSize: '14px', color: '#ccc', marginTop: '5px' }}>
-                        Tax collection summary for California business reporting
+                        Sales tax on approved, started and completed orders by order date
                       </div>
                     </div>
                   </label>

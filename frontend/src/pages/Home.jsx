@@ -132,7 +132,7 @@ const tips = [
   ['Which jobs are still open?', 'Open jobs includes approved repairs and repairs marked Started. Pending estimates are waiting for approval. Completed today counts jobs marked Complete today. Select a count on the dashboard to see the matching work orders.',1],
   ['How do I update stock?', 'Find the part in Parts & Inventory. Edit the quantity on hand and save. Approving a work order already deducts the parts used for that job.',4],
   ['How do I check sales?', 'Choose a date range and the reports you need, then generate the report.',5],
-  ['Where can I change the sales tax?', 'Open Shop Settings, find the tax settings, check the rate and save your changes.',6]
+  ['Where can I change the sales tax?', 'In Shop Settings, enter the combined percentage under Sales Tax and save. The shop applies it to parts, excluding ordinary repair labor and installation on used vehicles.',6]
 ]
 export function Help() {
   return <Frame title="Help">{tips.map(([question,answer,index]) =>

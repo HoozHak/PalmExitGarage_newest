@@ -1,3 +1,5 @@
+import { useSalesTax, partsTax } from '../utils/useSalesTax.js'
+import SalesTaxNote from '../components/SalesTaxNote.jsx'
 import React, { useEffect, useState } from 'react'
 import Navigation from '../components/Navigation.jsx'
 
@@ -13,7 +15,7 @@ export default function Estimate(){
 
   const [partRows, setPartRows] = useState([])   // {part_id, qty}
   const [laborRows, setLaborRows] = useState([]) // {labor_id, qty}
-  const [taxRate, setTaxRate] = useState(0.0825) // 8.25% default; adjust for your city
+  const salesTax = useSalesTax()
   const [notes, setNotes] = useState('')
 
   // load catalogs
@@ -36,20 +38,20 @@ export default function Estimate(){
   const removeLaborRow = i => setLaborRows(laborRows.filter((_,idx)=>idx!==i))
 
   const cents = n => Math.round(n)
-  const sumPartsCents = partRows.reduce((acc, row) => {
+  const sumPartsCents = Math.round(partRows.reduce((acc, row) => {
     const p = parts.find(x => String(x.part_id) === String(row.part_id))
     const q = Number(row.qty || 0)
     return acc + (p ? cents(p.cost_cents) * q : 0)
-  }, 0)
+  }, 0))
 
-  const sumLaborCents = laborRows.reduce((acc, row) => {
+  const sumLaborCents = Math.round(laborRows.reduce((acc, row) => {
     const L = labor.find(x => String(x.labor_id) === String(row.labor_id))
     const q = Number(row.qty || 0)
     return acc + (L ? cents(L.labor_cost_cents) * q : 0)
-  }, 0)
+  }, 0))
 
   const subtotalCents = sumPartsCents + sumLaborCents
-  const taxCents = Math.round(subtotalCents * Number(taxRate))
+  const taxCents = partsTax(sumPartsCents, salesTax.rate)
   const totalCents = subtotalCents + taxCents
 
   const money = c => `$${(c/100).toFixed(2)}`
@@ -57,7 +59,6 @@ export default function Estimate(){
   const clearForm = () => {
     setPartRows([])
     setLaborRows([])
-    setTaxRate(0.0825)
     setNotes('')
   }
 
@@ -128,15 +129,14 @@ export default function Estimate(){
             <textarea value={notes} onChange={e=>setNotes(e.target.value)} rows={8} style={{width:'100%', background:'#111', color:YELLOW, padding:10, borderRadius:8, border:'1px solid #333', resize:'vertical'}} />
           </div>
           <div style={{minWidth:'300px'}}>
-            <label style={{display:'block', marginBottom:'8px', fontWeight:'bold'}}>Tax Rate</label>
-            <input type="number" step="0.0001" value={taxRate} onChange={e=>setTaxRate(e.target.value)} style={{width:'100%', background:'#111', color:YELLOW, padding:10, borderRadius:8, border:'1px solid #333'}}/>
+            <SalesTaxNote {...salesTax} />
 
             <div style={{marginTop:16, borderTop:'1px solid #333', paddingTop:12, background:'#111', padding:'12px', borderRadius:8}}>
               <div style={{display:'flex', justifyContent:'space-between', marginBottom:8}}><span>Parts:</span><strong>{money(sumPartsCents)}</strong></div>
               <div style={{display:'flex', justifyContent:'space-between', marginBottom:8}}><span>Labor:</span><strong>{money(sumLaborCents)}</strong></div>
               <div style={{display:'flex', justifyContent:'space-between', marginBottom:8}}><span>Subtotal:</span><strong>{money(subtotalCents)}</strong></div>
-              <div style={{display:'flex', justifyContent:'space-between', marginBottom:8}}><span>Tax:</span><strong>{money(taxCents)}</strong></div>
-              <div style={{display:'flex', justifyContent:'space-between', fontSize:22, marginTop:8, borderTop:'1px solid #333', paddingTop:8}}><span>Total:</span><strong style={{color:'#FFD329'}}>{money(totalCents)}</strong></div>
+              <div style={{display:'flex', justifyContent:'space-between', marginBottom:8}}><span>Sales tax on parts:</span><strong>{salesTax.rate == null ? "—" : money(taxCents)}</strong></div>
+              <div style={{display:'flex', justifyContent:'space-between', fontSize:22, marginTop:8, borderTop:'1px solid #333', paddingTop:8}}><span>Total:</span><strong style={{color:'#FFD329'}}>{salesTax.rate == null ? "—" : money(totalCents)}</strong></div>
             </div>
           </div>
         </div>
@@ -144,7 +144,7 @@ export default function Estimate(){
 
       {/* Actions */}
       <div style={{display:'flex', gap:12, flexWrap:'wrap'}}>
-        <button style={BTN} onClick={()=>window.print()}>🖨️ Print Estimate</button>
+        <button disabled={salesTax.rate == null} style={BTN} onClick={()=>window.print()}>🖨️ Print Estimate</button>
         <button 
           style={{...BTN, backgroundColor:'#c54545'}} 
           onClick={() => {

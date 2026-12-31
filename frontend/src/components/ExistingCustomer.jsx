@@ -1168,7 +1168,7 @@ function ExistingCustomer() {
                             {formatCurrency(order.total_cents)}
                           </div>
                           <div style={{ fontSize: '12px', color: '#ccc' }}>
-                            Tax: {formatCurrency(order.tax_cents)}
+                            Sales tax: {formatCurrency(order.tax_cents)}
                           </div>
                         </div>
                       </div>

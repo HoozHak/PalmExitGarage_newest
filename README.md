@@ -50,6 +50,14 @@ npm run seed-parts --prefix server
 
 The vehicle seed is safe to repeat. Labor and parts seeds skip existing matching entries. They are example catalogs, so confirm pricing, wholesale cost and inventory before using them for actual customer billing.
 
+## Sales tax for ordinary repairs
+
+For vehicles picked up at the shop in the City of San Bernardino, the combined sales tax rate is 8.75% as of December 2026. Enter the combined percentage once in Shop Settings. Quick quotes and new orders tax separately listed retail parts only. Ordinary repair labor and installation on used vehicles are excluded. This calculation does not cover fabrication, installation on new vehicles or special fees.
+
+The upgrade sets the shop rate once and keeps historical order amounts unchanged. Earlier orders used the entire subtotal as the tax base. Review those separately before filing. The report includes approved, started and completed orders by creation date and does not track payment.
+
+Check the [CDTFA rate lookup](https://gis.cdtfa.ca.gov/) and [auto repair guidance](https://cdtfa.ca.gov/industry/auto-repair-garages/industry-topics.htm) when rates or services change.
+
 ## Neon database
 
 1. Sign into https://console.neon.tech and create a dedicated project/database for DH MotorWorks.

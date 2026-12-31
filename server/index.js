@@ -812,8 +812,8 @@ app.post('/api/reports/generate', async (req, res) => {
             const taxQuery = `
                 SELECT 
                     COUNT(*) as transaction_count,
-                    SUM(subtotal_cents) as total_taxable_sales,
-                    SUM(tax_cents) as total_tax_collected,
+                    COALESCE(SUM(COALESCE(taxable_sales_cents, subtotal_cents)),0) as total_taxable_sales,
+                    COALESCE(SUM(tax_cents),0) as total_tax_collected,
                     AVG(tax_rate) as average_tax_rate
                 FROM work_orders
                 WHERE created_at >= $1 AND created_at <= $2
@@ -988,7 +988,7 @@ function generateReportEmailHTML(data, startDate, endDate) {
                             <td>${formatCurrency(data.taxReport.total_taxable_sales || 0)}</td>
                         </tr>
                         <tr>
-                            <td>Total Tax Collected</td>
+                            <td>Sales Tax on Orders</td>
                             <td>${formatCurrency(data.taxReport.total_tax_collected || 0)}</td>
                         </tr>
                         <tr>
@@ -1027,9 +1027,9 @@ app.get('/api/settings/tax', (req, res) => {
         // Return default if no settings found
         if (results.length === 0) {
             res.json({ 
-                tax_rate: 0.0825,  // Default CA tax rate
+                tax_rate: 0.0875,
                 state: 'CA',
-                description: 'California State Tax'
+                description: 'San Bernardino sales tax'
             });
         } else {
             res.json(results[0]);
@@ -1041,7 +1041,7 @@ app.get('/api/settings/tax', (req, res) => {
 app.put('/api/settings/tax', async (req,res) => {
     const {tax_rate,state,description}=req.body;
     const rate=Number(tax_rate);
-    if (tax_rate == null || !Number.isFinite(rate) || rate<0 || rate>1) return res.status(400).json({error:'Tax rate must be between 0 and 1'});
+    if (typeof tax_rate !== 'number' || !Number.isFinite(rate) || rate<0 || rate>1 || Math.abs(rate * 10000 - Math.round(rate * 10000)) > 1e-8) return res.status(400).json({error:'Enter a sales tax percentage with up to two decimal places'});
     try {
         await db.pool.query('INSERT INTO tax_settings (id,tax_rate,state,description) VALUES (1,$1,$2,$3) ON CONFLICT (id) DO UPDATE SET tax_rate=EXCLUDED.tax_rate,state=EXCLUDED.state,description=EXCLUDED.description',[rate,state,description]);
         res.json({message:'Tax settings updated successfully',tax_rate:rate,state,description});
@@ -1141,24 +1141,35 @@ app.get('/api/work-orders', (req, res) => {
 
 // Create new work order/estimate
 app.post('/api/work-orders', async (req, res) => {
-    const {customer_id, vehicle_id, parts = [], labor = [], tax_rate = 0.0825, notes,
+    const {customer_id, vehicle_id, parts = [], labor = [], tax_rate, notes,
         current_mileage, signature_data, customer_signature_name, signature_type, signed_date} = req.body;
-    const rate = Number(tax_rate);
-    if (!Number.isFinite(rate) || rate < 0 || rate > 1 || !Array.isArray(parts) || !Array.isArray(labor) ||
+    if (!Array.isArray(parts) || !Array.isArray(labor) ||
+        parts.some(item => !Number.isInteger(Number(item.quantity))) ||
         [...parts,...labor].some(item => !Number.isFinite(Number(item.quantity)) || Number(item.quantity) <= 0 ||
              !Number.isInteger(Number(item.cost_cents)) || Number(item.cost_cents) < 0)) {
         return res.status(400).json({error:'Invalid work order totals or items'});
     }
     const approved = req.body.status === 'approved' && !!signature_data && !!customer_signature_name;
-    const subtotal = Math.round([...parts,...labor].reduce((sum,item) => sum + Number(item.quantity)*Number(item.cost_cents),0));
-    const tax = Math.round(subtotal * rate);
+    const lineTotal = (sum,item) => sum + Number(item.quantity) * Number(item.cost_cents);
+    const partsTotal = parts.reduce(lineTotal,0);
+    const subtotal = partsTotal + Math.round(labor.reduce(lineTotal,0));
     try {
-        const order = await db.transaction(async client => {
+        const {order, tax} = await db.transaction(async client => {
+            const settings = await client.query('SELECT tax_rate FROM tax_settings WHERE id=1 FOR SHARE');
+            const rate = settings.rows[0]?.tax_rate ?? 0.0875;
+            // The shop separately lists parts and ordinary repair labor.
+            // Calculate with integer basis points to round half cents consistently.
+            const tax = Math.round(partsTotal * Math.round(rate * 10000) / 10000);
+            if ((tax_rate !== undefined && Number(tax_rate) !== rate) ||
+                (req.body.tax_cents !== undefined && Number(req.body.tax_cents) !== tax) ||
+                (req.body.total_cents !== undefined && Number(req.body.total_cents) !== subtotal + tax)) {
+                throw Object.assign(new Error('The sales tax or total changed. Reopen the order and review it before signing.'),{status:409});
+            }
             const vehicle = await client.query('SELECT vehicle_id FROM vehicles WHERE vehicle_id=$1 AND customer_id=$2',[vehicle_id,customer_id]);
             if (!vehicle.rowCount) throw Object.assign(new Error('Vehicle does not belong to customer'),{status:400});
             const result = await client.query(
-                'INSERT INTO work_orders (customer_id,vehicle_id,status,subtotal_cents,tax_cents,total_cents,tax_rate,notes,signature_data,customer_signature_name,signature_type,signed_date,inventory_deducted) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING work_order_id',
-                [customer_id,vehicle_id,approved?'approved':'estimate',subtotal,tax,subtotal+tax,rate,notes,signature_data,customer_signature_name,signature_type,signed_date,approved]);
+                'INSERT INTO work_orders (customer_id,vehicle_id,status,subtotal_cents,tax_cents,total_cents,tax_rate,notes,signature_data,customer_signature_name,signature_type,signed_date,inventory_deducted,taxable_sales_cents) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING work_order_id',
+                [customer_id,vehicle_id,approved?'approved':'estimate',subtotal,tax,subtotal+tax,rate,notes,signature_data,customer_signature_name,signature_type,signed_date,approved,partsTotal]);
             const id = result.rows[0].work_order_id;
             if (current_mileage != null && current_mileage !== '') await client.query('UPDATE vehicles SET mileage=$1 WHERE vehicle_id=$2',[current_mileage,vehicle_id]);
             for (const part of parts) {
@@ -1168,7 +1179,7 @@ app.post('/api/work-orders', async (req, res) => {
                 await client.query('INSERT INTO work_order_labor (work_order_id,labor_id,quantity,cost_cents) VALUES ($1,$2,$3,$4)',[id,item.labor_id,item.quantity,item.cost_cents]);
             }
             if (approved) await deductInventory(client,id);
-            return id;
+            return {order:id, tax};
         });
         let emailSent = false;
         if (approved && emailService.isConfigured) {

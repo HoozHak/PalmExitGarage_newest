@@ -224,12 +224,14 @@
 
             <!-- Cost Summary -->
             <div class="cost-summary">
+                <div class="cost-row"><span>Parts:</span><strong id="parts-subtotal"></strong></div>
+                <div class="cost-row"><span>Labor:</span><strong id="labor-subtotal"></strong></div>
                 <div class="cost-row">
                     <span>Subtotal:</span>
                     <strong id="subtotal"></strong>
                 </div>
                 <div class="cost-row">
-                    <span>Tax:</span>
+                    <span id="tax-label">Sales tax on parts</span>
                     <strong id="tax"></strong>
                 </div>
                 <div class="total-row">
@@ -539,6 +541,8 @@
                         cost_cents: l.cost_cents
                     })),
                     tax_rate: signatureData.workOrderData.tax_rate,
+                    tax_cents: signatureData.workOrderData.tax_cents,
+                    total_cents: signatureData.workOrderData.total_cents,
                     notes: signatureData.workOrderData.notes,
                     current_mileage: signatureData.workOrderData.current_mileage,
                     custom_timestamp: signatureData.workOrderData.custom_timestamp,
@@ -579,7 +583,7 @@
                     window.close();
                 } else {
                     const error = await response.json();
-                    alert('Error creating work order: ' + error.message);
+                    alert('Error creating work order: ' + (error.error || error.message));
                     submitBtn.disabled = false;
                     submitBtn.textContent = '✅ Submit Signed Work Order';
                 }
@@ -667,7 +671,11 @@
             }
             
             // Populate costs
+            const partsSubtotal = data.workOrderData.parts.reduce((sum, part) => sum + part.quantity * part.cost_cents, 0);
+            document.getElementById('parts-subtotal').textContent = formatCurrency(partsSubtotal);
+            document.getElementById('labor-subtotal').textContent = formatCurrency(data.workOrderData.subtotal_cents - partsSubtotal);
             document.getElementById('subtotal').textContent = formatCurrency(data.workOrderData.subtotal_cents);
+            document.getElementById('tax-label').textContent = 'Sales tax on parts (' + (data.workOrderData.tax_rate * 100).toFixed(2) + '%)';
             document.getElementById('tax').textContent = formatCurrency(data.workOrderData.tax_cents);
             document.getElementById('total').textContent = formatCurrency(data.workOrderData.total_cents);
             

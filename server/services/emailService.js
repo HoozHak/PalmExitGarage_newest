@@ -274,12 +274,15 @@ class EmailService {
           ${laborHTML}
 
           <div class="totals">
+              ${workOrder.taxable_sales_cents == null ? '' : `
+              <div class="total-row"><span>Parts:</span><span>${formatCurrency(workOrder.taxable_sales_cents)}</span></div>
+              <div class="total-row"><span>Labor:</span><span>${formatCurrency(workOrder.subtotal_cents - workOrder.taxable_sales_cents)}</span></div>`}
               <div class="total-row">
                   <span>Subtotal:</span>
                   <span>${formatCurrency(workOrder.subtotal_cents)}</span>
               </div>
               <div class="total-row">
-                  <span>Tax (${(workOrder.tax_rate * 100).toFixed(2)}%):</span>
+                  <span>Sales tax${workOrder.taxable_sales_cents != null ? " on parts" : ""} (${(workOrder.tax_rate * 100).toFixed(2)}%):</span>
                   <span>${formatCurrency(workOrder.tax_cents)}</span>
               </div>
               <div class="total-row total-final">
@@ -454,12 +457,15 @@ class EmailService {
           ${laborHTML}
 
           <div class="totals">
+              ${workOrder.taxable_sales_cents == null ? '' : `
+              <div class="total-row"><span>Parts:</span><span>${formatCurrency(workOrder.taxable_sales_cents)}</span></div>
+              <div class="total-row"><span>Labor:</span><span>${formatCurrency(workOrder.subtotal_cents - workOrder.taxable_sales_cents)}</span></div>`}
               <div class="total-row">
                   <span>Subtotal:</span>
                   <span>${formatCurrency(workOrder.subtotal_cents)}</span>
               </div>
               <div class="total-row">
-                  <span>Tax (${(workOrder.tax_rate * 100).toFixed(2)}%):</span>
+                  <span>Sales tax${workOrder.taxable_sales_cents != null ? " on parts" : ""} (${(workOrder.tax_rate * 100).toFixed(2)}%):</span>
                   <span>${formatCurrency(workOrder.tax_cents)}</span>
               </div>
               <div class="total-row total-final">

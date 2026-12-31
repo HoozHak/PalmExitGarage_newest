@@ -38,7 +38,7 @@ CREATE TABLE IF NOT EXISTS work_orders (
   vehicle_id integer NOT NULL REFERENCES vehicles(vehicle_id) ON DELETE CASCADE,
   status varchar(20) NOT NULL DEFAULT 'estimate' CHECK (status IN ('estimate','approved','in_progress','completed','cancelled')),
   subtotal_cents integer NOT NULL DEFAULT 0, tax_cents integer NOT NULL DEFAULT 0,
-  total_cents integer NOT NULL DEFAULT 0, tax_rate numeric(6,4) NOT NULL DEFAULT 0.0825,
+  total_cents integer NOT NULL DEFAULT 0, tax_rate numeric(6,4) NOT NULL DEFAULT 0.0875,
   notes text, signature_data text, customer_signature_name varchar(255),
   signature_type varchar(30), signed_date timestamptz, inventory_deducted boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now()
@@ -59,10 +59,25 @@ CREATE TABLE IF NOT EXISTS work_order_labor (
   quantity numeric(6,2) NOT NULL CHECK (quantity > 0), cost_cents integer NOT NULL CHECK (cost_cents >= 0)
 );
 CREATE TABLE IF NOT EXISTS tax_settings (
-  id integer PRIMARY KEY CHECK (id = 1), tax_rate numeric(6,4) NOT NULL DEFAULT 0.0825,
-  state varchar(50) DEFAULT 'CA', description varchar(255) DEFAULT 'California State Tax',
+  id integer PRIMARY KEY CHECK (id = 1), tax_rate numeric(6,4) NOT NULL DEFAULT 0.0875,
+  state varchar(50) DEFAULT 'CA', description varchar(255) DEFAULT 'San Bernardino sales tax',
   created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now()
 );
+-- One-time transition to itemized repair sales. Legacy orders retain their
+-- original subtotal-based tax and a null parts-only basis.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT FROM pg_attribute WHERE attrelid='work_orders'::regclass
+                 AND attname='taxable_sales_cents' AND NOT attisdropped) THEN
+    ALTER TABLE work_orders ADD COLUMN taxable_sales_cents integer
+      CHECK (taxable_sales_cents BETWEEN 0 AND subtotal_cents);
+    ALTER TABLE work_orders ALTER COLUMN tax_rate SET DEFAULT 0.0875;
+    ALTER TABLE tax_settings ALTER COLUMN tax_rate SET DEFAULT 0.0875,
+      ALTER COLUMN description SET DEFAULT 'San Bernardino sales tax';
+    UPDATE tax_settings SET tax_rate=0.0875, state='CA', description='San Bernardino sales tax'
+      WHERE id=1;
+  END IF;
+END $$;
 INSERT INTO tax_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
 CREATE INDEX IF NOT EXISTS vehicles_customer_idx ON vehicles(customer_id);
 CREATE INDEX IF NOT EXISTS work_orders_customer_idx ON work_orders(customer_id);

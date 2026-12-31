@@ -47,11 +47,11 @@ function EmailSettings() {
 
   // Tax settings state
   const [taxSettings, setTaxSettings] = useState({
-    tax_rate: 0.0825,
+    tax_rate: 0.0875,
     state: 'CA',
-    description: 'California State Tax'
+    description: 'San Bernardino sales tax'
   });
-  const [taxRateInput, setTaxRateInput] = useState('8.2500'); // Separate state for input display
+  const [taxRateInput, setTaxRateInput] = useState('8.75'); // Separate state for input display
   const [taxMessage, setTaxMessage] = useState('');
   const [taxError, setTaxError] = useState('');
   const [isSavingTax, setIsSavingTax] = useState(false);
@@ -333,12 +333,10 @@ Type "DELETE" to confirm:`;
   const loadTaxSettings = async () => {
     try {
       const response = await fetch(`${API_BASE}/settings/tax`);
-      if (response.ok) {
-        const data = await response.json();
-        setTaxSettings(data);
-        // Update the input display value
-        setTaxRateInput((parseFloat(data.tax_rate || 0) * 100).toFixed(4));
-      }
+      if (!response.ok) throw new Error('Unable to read sales tax');
+      const data = await response.json();
+      setTaxSettings(data);
+      setTaxRateInput((data.tax_rate * 100).toFixed(2));
     } catch (error) {
       console.error('Error loading tax settings:', error);
       setTaxError('Failed to load tax settings');
@@ -396,14 +394,14 @@ Type "DELETE" to confirm:`;
         body: JSON.stringify({
           tax_rate: taxRateDecimal,
           state: taxSettings.state.trim(),
-          description: taxSettings.description.trim() || `${taxSettings.state} State Tax`
+          description: taxSettings.description.trim() || `${taxSettings.state} sales tax`
         })
       });
 
       if (response.ok) {
         const data = await response.json();
         setTaxSettings(data);
-        setTaxRateInput((parseFloat(data.tax_rate || 0) * 100).toFixed(4));
+        setTaxRateInput((parseFloat(data.tax_rate || 0) * 100).toFixed(2));
         setTaxMessage('Tax settings saved successfully! New work orders will use this tax rate.');
       } else {
         const error = await response.json();
@@ -1074,10 +1072,10 @@ Type "DELETE" to confirm:`;
             border: '2px solid #FFD329'
           }}>
             <h3 style={{ marginTop: 0, marginBottom: '20px', color: '#FFD329' }}>
-              💰 Tax Settings
+              Sales Tax
             </h3>
             <p style={{ color: '#ccc', marginBottom: '20px', fontSize: '14px' }}>
-              Configure your state tax rate for accurate work order calculations and reporting
+              Use the combined city sales tax rate. State, county and district taxes are included.
             </p>
 
             {/* Tax Messages */}
@@ -1122,9 +1120,9 @@ Type "DELETE" to confirm:`;
                 justifyContent: 'space-between',
                 alignItems: 'center'
               }}>
-                <span style={{ color: '#ccc' }}>Current Tax Rate:</span>
+                <span style={{ color: '#ccc' }}>Sales tax on parts:</span>
                 <strong style={{ color: '#FFD329', fontSize: '18px' }}>
-                  {(parseFloat(taxSettings.tax_rate || 0) * 100).toFixed(4)}% ({taxSettings.state || 'N/A'})
+                  {(parseFloat(taxSettings.tax_rate || 0) * 100).toFixed(2)}% ({taxSettings.state || 'N/A'})
                 </strong>
               </div>
               <div style={{
@@ -1150,16 +1148,16 @@ Type "DELETE" to confirm:`;
                   fontWeight: 'bold',
                   color: '#FFD329'
                 }}>
-                  Tax Rate (%) *
+                  Combined sales tax (%) *
                 </label>
                 <input
                   type="number"
-                  step="0.0001"
+                  step="0.01"
                   min="0"
                   max="100"
                   value={taxRateInput}
                   onChange={(e) => handleTaxSettingChange('tax_rate', e.target.value)}
-                  placeholder="8.2500"
+                  placeholder="8.75"
                   style={{
                     width: '100%',
                     padding: '12px',
@@ -1176,7 +1174,7 @@ Type "DELETE" to confirm:`;
                   color: '#ccc',
                   marginTop: '5px'
                 }}>
-                  Enter as percentage (e.g., 8.25 for 8.25%)
+                  Enter as percentage (e.g., 8.75 for 8.75%)
                 </div>
               </div>
 
@@ -1222,7 +1220,7 @@ Type "DELETE" to confirm:`;
                 type="text"
                 value={taxSettings.description || ''}
                 onChange={(e) => handleTaxSettingChange('description', e.target.value)}
-                placeholder="California State Tax"
+                placeholder="San Bernardino sales tax"
                 maxLength="255"
                 style={{
                   width: '100%',
@@ -1286,9 +1284,9 @@ Type "DELETE" to confirm:`;
                 ℹ️ Important Information
               </div>
               <ul style={{ color: '#ccc', fontSize: '13px', margin: 0, paddingLeft: '20px' }}>
-                <li>This tax rate will be applied to all new work orders</li>
+                <li>New quotes and work orders apply sales tax to parts only.</li>
                 <li>Existing work orders will keep their original tax rates</li>
-                <li>Reports will use these settings for tax calculations</li>
+                <li>Ordinary repair labor and installation on used vehicles are excluded.</li>
               </ul>
             </div>
           </div>

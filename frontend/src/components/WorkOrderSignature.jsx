@@ -222,7 +222,7 @@ function WorkOrderSignature({ workOrderData, customerData, vehicleData }) {
             <strong>{formatCurrency(workOrderData.subtotal_cents)}</strong>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '5px' }}>
-            <span>Tax:</span>
+            <span>Sales tax:</span>
             <strong>{formatCurrency(workOrderData.tax_cents)}</strong>
           </div>
           <div style={{

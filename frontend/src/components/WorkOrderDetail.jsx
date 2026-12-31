@@ -544,11 +544,15 @@ function WorkOrderDetail({ workOrderId, onClose, onDeleted, onStatusChanged }) {
           gap: '10px',
           fontSize: '16px'
         }}>
+          {workOrder.taxable_sales_cents != null && <>
+            <div>Parts:</div><strong>{formatCurrency(workOrder.taxable_sales_cents)}</strong>
+            <div>Labor:</div><strong>{formatCurrency(workOrder.subtotal_cents - workOrder.taxable_sales_cents)}</strong>
+          </>}
           <div>Subtotal:</div>
           <div style={{ fontWeight: 'bold' }}>
             {formatCurrency(workOrder.subtotal_cents)}
           </div>
-          <div>Tax ({(workOrder.tax_rate * 100).toFixed(2)}%):</div>
+          <div>Sales tax{workOrder.taxable_sales_cents != null ? " on parts" : ""} ({(workOrder.tax_rate * 100).toFixed(2)}%):</div>
           <div style={{ fontWeight: 'bold' }}>
             {formatCurrency(workOrder.tax_cents)}
           </div>

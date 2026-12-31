@@ -1,3 +1,5 @@
+import { useSalesTax, partsTax } from '../utils/useSalesTax.js'
+import SalesTaxNote from '../components/SalesTaxNote.jsx'
 import React, { useState, useEffect } from 'react';
 import { getWorkOrderTimestamp } from '../utils/timeSettings.js';
 
@@ -12,11 +14,10 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
     vehicle_id: vehicleId || '',
     parts: [], // { part_id, quantity, cost_cents }
     labor: [], // { labor_id, quantity, cost_cents }
-    tax_rate: 0.0825, // Default, will be loaded from settings
     notes: '',
     current_mileage: vehicleData?.mileage || ''
   });
-  const [taxSettings, setTaxSettings] = useState(null);
+  const salesTax = useSalesTax();
 
   const [selectedParts, setSelectedParts] = useState([{ part_id: '', quantity: 1 }]);
   const [selectedLabor, setSelectedLabor] = useState([{ labor_id: '', quantity: 1 }]);
@@ -27,7 +28,6 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
   useEffect(() => {
     loadParts();
     loadLabor();
-    loadTaxSettings();
     if (customerId && !vehicleId) {
       loadCustomerVehicles();
     }
@@ -81,24 +81,6 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
     }
   };
 
-  const loadTaxSettings = async () => {
-    try {
-      const response = await fetch(`${API_BASE}/settings/tax`);
-      if (response.ok) {
-        const data = await response.json();
-        setTaxSettings(data);
-        // Update work order with current tax rate
-        setWorkOrder(prev => ({
-          ...prev,
-          tax_rate: data.tax_rate
-        }));
-      }
-    } catch (error) {
-      console.error('Error loading tax settings:', error);
-      // Keep default tax rate if loading fails
-    }
-  };
-
   const loadCustomerVehicles = async () => {
     try {
       const response = await fetch(`${API_BASE}/customers/${customerId}/vehicles`);
@@ -115,13 +97,6 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
     setWorkOrder(prev => ({
       ...prev,
       notes: e.target.value
-    }));
-  };
-
-  const handleTaxRateChange = (e) => {
-    setWorkOrder(prev => ({
-      ...prev,
-      tax_rate: parseFloat(e.target.value) || 0
     }));
   };
 
@@ -197,8 +172,9 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
       }
     });
 
+    laborTotal = Math.round(laborTotal);
     const subtotal = partsTotal + laborTotal;
-    const tax = Math.round(subtotal * workOrder.tax_rate);
+    const tax = partsTax(partsTotal, salesTax.rate);
     const total = subtotal + tax;
 
     return {
@@ -295,7 +271,7 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
           vehicle_id: workOrder.vehicle_id,
           parts: partsData,
           labor: laborData,
-          tax_rate: workOrder.tax_rate,
+          tax_rate: salesTax.rate,
           notes: workOrder.notes,
           current_mileage: parseInt(workOrder.current_mileage),
           custom_timestamp: timeInfo.timestamp,
@@ -756,31 +732,7 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
 
         <div>
           <div style={{ marginBottom: '15px' }}>
-            <label style={{
-              display: 'block',
-              marginBottom: '8px',
-              fontWeight: 'bold',
-              color: '#FFD329'
-            }}>
-              Tax Rate
-            </label>
-            <input
-              type="number"
-              step="0.0001"
-              min="0"
-              max="1"
-              value={workOrder.tax_rate}
-              onChange={handleTaxRateChange}
-              style={{
-                width: '100%',
-                padding: '10px',
-                borderRadius: '5px',
-                border: '1px solid #666',
-                backgroundColor: '#333',
-                color: '#FFD329',
-                fontSize: '14px'
-              }}
-            />
+            <SalesTaxNote {...salesTax} />
           </div>
 
           <div style={{
@@ -824,8 +776,8 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
               marginBottom: '8px',
               fontSize: '14px'
             }}>
-              <span>Tax:</span>
-              <strong>{formatCurrency(totals.tax)}</strong>
+              <span>Sales tax on parts:</span>
+              <strong>{salesTax.rate == null ? "—" : formatCurrency(totals.tax)}</strong>
             </div>
             <div style={{
               display: 'flex',
@@ -837,7 +789,7 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
               borderTop: '2px solid #FFD329'
             }}>
               <span>TOTAL:</span>
-              <span>{formatCurrency(totals.total)}</span>
+              <span>{salesTax.rate == null ? "—" : formatCurrency(totals.total)}</span>
             </div>
           </div>
         </div>
@@ -847,7 +799,7 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
       <div style={{ textAlign: 'center' }}>
         <button
           onClick={handleSubmit}
-          disabled={isSubmitting}
+          disabled={isSubmitting || salesTax.rate == null}
           style={{
             backgroundColor: isSubmitting ? '#666' : '#FFD329',
             color: isSubmitting ? '#ccc' : 'black',
