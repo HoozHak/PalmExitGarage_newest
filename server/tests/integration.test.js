@@ -26,6 +26,19 @@ test('PostgreSQL schema, API, auth, work orders and reports', async t=>{
     };
     try{
         assert.equal((await call('GET','/api/health',null,200,false)).database,'postgresql');
+        const statusPage=await call('GET','/health',null,200,false);
+        assert.match(statusPage,/All systems operational/);
+        assert.doesNotMatch(statusPage,/test-only-password|{{/);
+        await call('HEAD','/health',null,200,false);
+        const query=db.pool.query;
+        try {
+            db.pool.query=async()=>{throw new Error('Private connection details');};
+            const failed=await call('GET','/health',null,503,false);
+            assert.match(failed,/Database unavailable/);
+            assert.doesNotMatch(failed,/Private connection details/);
+            await call('HEAD','/health',null,503,false);
+            assert.equal((await call('GET','/api/health',null,503,false)).status,'unavailable');
+        } finally {db.pool.query=query;}
         await call('GET','/api/customers',null,401,false);
         const html=await call('GET','/customer/existing');
         assert.match(html,/id="root"/);

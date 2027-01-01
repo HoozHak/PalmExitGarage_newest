@@ -11,14 +11,7 @@ require('dotenv').config();
 const app = express();
 const port = Number(process.env.PORT || 5000);
 app.set('trust proxy', 1);
-app.get('/api/health', async (req, res) => {
-    try {
-        await db.pool.query('SELECT 1 FROM customers LIMIT 1');
-        res.json({ status: 'ok', database: 'postgresql' });
-    } catch {
-        res.status(503).json({ status: 'unavailable' });
-    }
-});
+app.get(['/health', '/api/health'], require('./services/health'));
 app.use(privateShopAccess);
 app.use(express.json({ limit: '2mb' }));
 app.use('/api/schedule', require('./services/schedule'));
