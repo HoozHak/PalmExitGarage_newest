@@ -21,6 +21,7 @@ app.get('/api/health', async (req, res) => {
 });
 app.use(privateShopAccess);
 app.use(express.json({ limit: '2mb' }));
+app.use('/api/schedule', require('./services/schedule'));
 app.get('/api', (req, res) => res.json({ message: 'DH MotorWorks API' }));
 
 // ===== CUSTOMERS =====

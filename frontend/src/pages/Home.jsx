@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useShopData } from '../useShopData'
+import Schedule from '../components/Schedule.jsx'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { loadTimeSettings } from '../utils/timeSettings'
 import './Home.css'
@@ -31,33 +33,6 @@ const icons = {
 }
 function Icon({name}) {
   return <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={icons[name]} /></svg>
-}
-
-export function useShopData(url, refresh = false) {
-  const [result, setResult] = useState({})
-  const [attempt, retry] = useState(0)
-  useEffect(() => {
-    const controller = new AbortController()
-    async function load() {
-      try {
-        const response = await fetch(url, { signal: controller.signal })
-        if (!response.ok) throw new Error()
-        const data = await response.json()
-        if (!controller.signal.aborted) setResult({data})
-      } catch {
-        if (!controller.signal.aborted) setResult({error:true})
-      }
-    }
-    load()
-    const timer = refresh && setInterval(load, 60000)
-    if (refresh) window.addEventListener('focus', load)
-    return () => {
-      controller.abort()
-      clearInterval(timer)
-      window.removeEventListener('focus', load)
-    }
-  }, [url, attempt, refresh])
-  return {...result, retry: () => { setResult({}); retry(n => n + 1) }}
 }
 
 function Frame({title, children}) {
@@ -99,6 +74,7 @@ export default function Home() {
             <Icon name={icon} /><b>{data?.[key] ?? '…'}</b><span>{name}</span><Icon name="arrow" />
           </Link>)}</div>}
     </section>
+    <Schedule />
   </Frame>
 }
 
@@ -127,6 +103,7 @@ export function Vehicles() {
 }
 
 const tips = [
+  ['How do I schedule work or time off?', 'On the dashboard, choose a date under Shop schedule, then select Add appointment. Choose Time off to block a break or a whole day. Select an entry to change or remove it. Times are local to San Bernardino.', ['calendar','Shop schedule','/#schedule']],
   ['How do I print a quick quote?', 'Choose parts and labor, check the tax rate, then select Print Estimate. Quick quotes aren’t saved. To keep a record, choose Create Work Order on the dashboard.',actions[0]],
   ['How do I create a work order?', 'Choose Create Work Order. Find the customer or add a new one, then choose or add their vehicle. Enter mileage, parts and labor. Choose Review and sign work order for customer approval. Download the PDF or select Done to see open jobs.',createOrder],
   ['Where do I find a car by its plate?', 'Enter the plate or VIN in Vehicles. Select a result to open the customer’s file and see their vehicles and repair history.',actions[3]],

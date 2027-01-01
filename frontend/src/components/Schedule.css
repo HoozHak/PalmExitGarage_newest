@@ -1,0 +1,46 @@
+.schedule {scroll-margin-top:16px;padding-bottom:32px}
+.sched-panel {display:grid;grid-template-columns:1.2fr 1fr;gap:26px;background:#202126;border:1px solid #414249;border-radius:16px;padding:22px}
+.sched-panel>div,.schedule label {min-width:0}
+.shop .schedule h3 {font-size:20px;line-height:1.25;letter-spacing:-.4px;margin:0;color:white}
+.shop .schedule button {min-width:0;min-height:44px;padding:8px;background:#35373e;color:white;font-size:16px}
+.shop .schedule button:disabled {opacity:.6;cursor:default}
+.shop .schedule button:hover {box-shadow:inset 0 0 0 1px var(--gold)}
+.shop .schedule button[aria-pressed=true],.shop .schedule .sched-primary {background:var(--gold);color:#141414}
+.sched-bar {display:grid;align-items:center;grid-template-columns:44px 1fr 44px auto;text-align:center;gap:6px}
+.shop .sched-bar button[aria-label] {font-size:24px;line-height:1}
+.sched-grid {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;gap:3px;margin:18px 0 10px;color:var(--muted);font-size:14px}
+.shop .sched-grid button {background:transparent;padding:4px 0 0}
+.shop .sched-grid button[aria-current] {border:1px solid var(--gold)}
+.sched-grid button span {display:flex;align-items:center;justify-content:center;gap:3px;height:10px}
+.schedule i {display:inline-block;background:#62cafa;border-radius:50%;height:8px;width:8px}
+.schedule i.off {background:#ff947c}
+.sched-grid i {height:6px;width:6px}
+.sched-grid [aria-pressed=true] i {background:#065585}
+.sched-grid [aria-pressed=true] i.off {background:#962a14}
+.sched-key {display:flex;gap:6px;align-items:center;justify-content:center;color:var(--muted);font-size:14px}
+.sched-key .off {margin-left:12px}
+.sched-agenda {border-left:1px solid #47494e;padding-left:24px;overflow-wrap:anywhere}
+.sched-agenda>.sched-primary {width:100%;margin:16px 0}
+.sched-agenda article {margin-bottom:10px;border-radius:10px;background:#15161a}
+.shop .sched-agenda article button {display:grid;text-align:left;gap:4px;width:100%;padding:14px;background:transparent;white-space:normal;line-height:1.35}
+.sched-agenda article small {font-weight:400;white-space:pre-wrap}
+.sched-agenda article b {font-size:18px}
+.sched-agenda article u,.shop .sched-agenda article a {color:var(--gold);font-size:15px}
+.shop .sched-agenda article a {display:block;padding:14px;border-top:1px solid #414249}
+.schedule dialog {background:#202126;color:white;border:1px solid #54565c;border-radius:16px;padding:20px;box-sizing:border-box;width:min(440px,95vw);max-height:92dvh;margin:auto;overflow:auto;color-scheme:dark}
+.schedule dialog::backdrop {background:#000b}
+body:has(.schedule dialog[open]) {overflow:hidden}
+.schedule fieldset {display:grid;gap:12px;min-width:0;margin:16px 0 0;border:none;padding:0}
+.sched-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.schedule label {display:grid;gap:4px;font-size:15px}
+.shop .schedule :is(input,textarea,select) {box-sizing:border-box;width:100%;min-width:0;padding:9px;background:#16171b;color:white;border:1px solid #656770;border-radius:8px;font:inherit;font-size:16px;min-height:44px}
+.shop .schedule .sched-check {display:flex;gap:9px;align-items:center;cursor:pointer}
+.shop .schedule input[type=checkbox] {width:21px;height:21px;min-height:21px;flex:none;accent-color:var(--gold)}
+.shop .schedule .sched-remove,.schedule [role=alert] {color:#ffad98;overflow-wrap:anywhere}
+@media(max-width:760px) {
+  .sched-panel {grid-template-columns:minmax(0,1fr);padding:12px;gap:18px}
+  .sched-agenda {padding:16px 0 0;border-left:0;border-top:1px solid #47494e}
+  .shop .sched-bar h3 {font-size:17px}
+  .sched-grid {gap:1px}
+  .schedule dialog {padding:14px}
+}

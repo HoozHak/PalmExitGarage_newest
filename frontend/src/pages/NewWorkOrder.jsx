@@ -4,7 +4,7 @@ import Navigation from '../components/Navigation';
 import AddCustomer from '../components/AddCustomer';
 import AddVehicle from '../components/AddVehicle';
 import WorkOrderForm from '../components/WorkOrderForm';
-import { useShopData } from './Home';
+import { useShopData } from '../useShopData';
 import './NewWorkOrder.css';
 
 const start = '/work-orders/new';
