@@ -31,6 +31,7 @@ export default function WorkOrderSignature({ data, cancel, done }) {
   const dialog = useRef(null);
   const canvas = useRef(null);
   const stroke = useRef(null);
+  const inkHeight = useRef(0);
   const [terms,setTerms] = useState([]);
   const [name,setName] = useState('');
   const [typed,setTyped] = useState(false);
@@ -59,6 +60,7 @@ export default function WorkOrderSignature({ data, cancel, done }) {
   function start(e) {
     if (!e.isPrimary || e.button!==0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
+    if (!inkHeight.current) inkHeight.current=Math.round(1000 * e.currentTarget.clientHeight / e.currentTarget.clientWidth);
     stroke.current=point(e);
   }
   function move(e) {
@@ -78,6 +80,7 @@ export default function WorkOrderSignature({ data, cancel, done }) {
   function clear() {
     canvas.current?.getContext('2d').clearRect(0,0,1000,260);
     stroke.current=null;
+    inkHeight.current=0;
     setDrawn(false);
   }
   async function save() {
@@ -87,15 +90,15 @@ export default function WorkOrderSignature({ data, cancel, done }) {
     try {
       const image=document.createElement('canvas');
       image.width=1000;
-      image.height=260;
+      image.height=typed ? 260 : inkHeight.current;
       const ctx=image.getContext('2d');
       ctx.fillStyle='white';
-      ctx.fillRect(0,0,1000,260);
+      ctx.fillRect(0,0,1000,image.height);
       if (typed) {
         ctx.font='italic 84px Georgia,serif';
         ctx.fillStyle='#182636';
         ctx.fillText(name.trim(),30,160,940);
-      } else ctx.drawImage(canvas.current,0,0);
+      } else ctx.drawImage(canvas.current,0,0,1000,image.height);
       const response=await fetch(id ? '/api/work-orders/'+id+'/signature' : '/api/work-orders',{
         method:id?'PUT':'POST', headers:{'Content-Type':'application/json'},
         body:JSON.stringify({

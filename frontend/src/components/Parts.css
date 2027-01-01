@@ -29,12 +29,6 @@
 @media print {.part-picker button,.part-picker input {display:none}.part-picker .picked,.part-picker small {color:#111}}
 
 @media print {.part-stock {display:none}}
-@media(max-width:1060px){
-  .shop-nav>div:last-child {display:none!important}
-  .shop-nav {gap:6px!important;padding:8px!important;flex-wrap:wrap}
-  .shop-nav>div:nth-child(2) {flex-wrap:wrap}
-  .shop-nav button {font-size:15px!important;padding:9px!important}
-}
 @media(max-width:900px){
   .catalog {padding:12px;scroll-margin-top:170px}
   .stock-tabs {flex-wrap:wrap}
@@ -49,6 +43,5 @@
   .catalog td button {width:100%}
 }
 @media(max-width:600px){
-  .shop-nav>div:first-child {display:none!important}
   .catalog .part-tools>* {width:100%}
 }

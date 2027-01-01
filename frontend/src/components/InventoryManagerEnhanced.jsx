@@ -553,11 +553,11 @@ function InventoryManagerEnhanced() {
       color: '#FFD329'
     }}>
       <Navigation />
-      <div style={{ padding: '20px' }}>
+      <div className="form-panel" style={{ padding: '20px' }}>
         <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
           
           {/* Header */}
-          <div style={{
+          <div className="flow-row" style={{
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
@@ -638,7 +638,7 @@ function InventoryManagerEnhanced() {
           {activeTab === 'labor' && (
             <div>
               {/* Add Labor Button */}
-              <div style={{ display: 'flex', gap: '10px', marginBottom: '20px' }}>
+              <div className="flow-row" style={{ display: 'flex', gap: '10px', marginBottom: '20px' }}>
                 <button
                   onClick={() => setShowAddLaborForm(!showAddLaborForm)}
                   style={{
@@ -658,7 +658,7 @@ function InventoryManagerEnhanced() {
 
               {/* Add Labor Form */}
               {showAddLaborForm && (
-                <div style={{
+                <div className="form-panel" style={{
                   backgroundColor: '#333',
                   padding: '25px',
                   borderRadius: '10px',
@@ -667,7 +667,7 @@ function InventoryManagerEnhanced() {
                   <h3 style={{ marginTop: 0, marginBottom: '20px', color: '#FFD329' }}>Add New Labor Item</h3>
                   
                   <form onSubmit={handleAddLabor}>
-                    <div style={{
+                    <div className="field-grid" style={{
                       display: 'grid',
                       gridTemplateColumns: '1fr 1fr',
                       gap: '20px',
@@ -692,7 +692,7 @@ function InventoryManagerEnhanced() {
                             color: '#FFD329',
                             fontSize: '16px'
                           }}
-                          placeholder="e.g., Oil Change, Brake Pad Replacement"
+                          placeholder="e.g. Oil change"
                         />
                       </div>
 
@@ -722,7 +722,7 @@ function InventoryManagerEnhanced() {
                       </div>
                     </div>
 
-                    <div style={{
+                    <div className="field-grid" style={{
                       display: 'grid',
                       gridTemplateColumns: '1fr 1fr',
                       gap: '20px',
@@ -801,7 +801,7 @@ function InventoryManagerEnhanced() {
                       />
                     </div>
 
-                    <div style={{ display: 'flex', gap: '15px' }}>
+                    <div className="flow-row" style={{ display: 'flex', gap: '15px' }}>
                       <button
                         type="submit"
                         disabled={isSubmitting}
@@ -825,7 +825,7 @@ function InventoryManagerEnhanced() {
 
               {/* Edit Labor Form */}
               {editingLabor && (
-                <div style={{
+                <div className="form-panel" style={{
                   backgroundColor: '#2c3e50',
                   padding: '25px',
                   borderRadius: '10px',
@@ -850,7 +850,7 @@ function InventoryManagerEnhanced() {
                   </h3>
                   
                   <form onSubmit={handleUpdateLabor}>
-                    <div style={{
+                    <div className="field-grid" style={{
                       display: 'grid',
                       gridTemplateColumns: '1fr 1fr',
                       gap: '20px',
@@ -875,7 +875,7 @@ function InventoryManagerEnhanced() {
                             color: '#FFD329',
                             fontSize: '16px'
                           }}
-                          placeholder="e.g., Oil Change, Brake Pad Replacement"
+                          placeholder="e.g. Oil change"
                         />
                       </div>
 
@@ -905,7 +905,7 @@ function InventoryManagerEnhanced() {
                       </div>
                     </div>
 
-                    <div style={{
+                    <div className="field-grid" style={{
                       display: 'grid',
                       gridTemplateColumns: '1fr 1fr',
                       gap: '20px',
@@ -984,7 +984,7 @@ function InventoryManagerEnhanced() {
                       />
                     </div>
 
-                    <div style={{ display: 'flex', gap: '15px' }}>
+                    <div className="flow-row" style={{ display: 'flex', gap: '15px' }}>
                       <button
                         type="submit"
                         disabled={isUpdating}
@@ -1042,7 +1042,7 @@ function InventoryManagerEnhanced() {
               )}
 
               {/* Labor Search Bar */}
-              <div style={{
+              <div className="form-panel" style={{
                 backgroundColor: '#333',
                 padding: '20px',
                 borderRadius: '10px',
@@ -1062,12 +1062,12 @@ function InventoryManagerEnhanced() {
                     color: '#FFD329',
                     fontSize: '16px'
                   }}
-                  placeholder="Search by labor name, category, or description..."
+                  placeholder="Service or category"
                 />
               </div>
 
               {/* Labor List */}
-              <div style={{
+              <div className="form-panel" style={{
                 backgroundColor: '#333',
                 padding: '25px',
                 borderRadius: '10px'
@@ -1083,7 +1083,7 @@ function InventoryManagerEnhanced() {
                 ) : (
                   <div>
                     {/* Header */}
-                    <div style={{
+                    <div className="list-labels" style={{
                       display: 'grid',
                       gridTemplateColumns: '2fr 1fr 1fr 1fr 80px',
                       gap: '15px',
@@ -1105,7 +1105,7 @@ function InventoryManagerEnhanced() {
                     {/* Labor List */}
                     <div style={{ display: 'grid', gap: '10px' }}>
                       {filteredLabor.map(laborItem => (
-                        <div
+                        <div className="labor-card"
                           key={laborItem.labor_id}
                           style={{
                             display: 'grid',
@@ -1145,7 +1145,7 @@ function InventoryManagerEnhanced() {
                           <div style={{ color: '#ccc' }}>
                             {laborItem.estimated_time_hours ? `${laborItem.estimated_time_hours}h` : 'N/A'}
                           </div>
-                          <div style={{ display: 'flex', justifyContent: 'center' }}>
+                          <div className="flow-row" style={{ display: 'flex', justifyContent: 'center' }}>
                             <button
                               onClick={(e) => {
                                 e.preventDefault();
@@ -1182,14 +1182,14 @@ function InventoryManagerEnhanced() {
           {/* Database Management Tab Content */}
           {activeTab === 'database' && (
             <div>
-              <div style={{
+              <div className="form-panel" style={{
                 backgroundColor: '#1a1a1a',
                 padding: '25px',
                 borderRadius: '10px',
                 border: '2px solid #f44336',
                 marginBottom: '20px'
               }}>
-                <div style={{
+                <div className="flow-row" style={{
                   display: 'flex',
                   alignItems: 'center',
                   marginBottom: '20px'
@@ -1215,7 +1215,7 @@ function InventoryManagerEnhanced() {
                   This cannot be undone. Use with extreme caution.
                 </p>
                 
-                <div style={{
+                <div className="form-panel" style={{
                   backgroundColor: '#333',
                   padding: '20px',
                   borderRadius: '8px',
@@ -1227,7 +1227,7 @@ function InventoryManagerEnhanced() {
                     marginBottom: '15px'
                   }}>Select Databases to Delete:</h4>
                   
-                  <div style={{
+                  <div className="field-grid" style={{
                     display: 'grid',
                     gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
                     gap: '15px',
@@ -1241,7 +1241,7 @@ function InventoryManagerEnhanced() {
                       { key: 'workOrders', label: 'Work Orders', icon: '📋' },
                       { key: 'taxSettings', label: 'Tax Settings', icon: '💰' }
                     ].map(db => (
-                      <div
+                      <div className="flow-row"
                         key={db.key}
                         style={{
                           display: 'flex',
@@ -1290,7 +1290,7 @@ function InventoryManagerEnhanced() {
                   </div>
                 </div>
                 
-                <div style={{
+                <div className="flow-row" style={{
                   display: 'flex',
                   justifyContent: 'center',
                   gap: '15px'
@@ -1361,7 +1361,7 @@ function InventoryManagerEnhanced() {
                     borderRadius: '8px',
                     border: '1px solid #ff9800'
                   }}>
-                    <div style={{
+                    <div className="flow-row" style={{
                       color: '#ff9800',
                       fontWeight: 'bold',
                       marginBottom: '8px',
@@ -1395,7 +1395,7 @@ function InventoryManagerEnhanced() {
               </div>
               
               {/* Restore Backup Section */}
-              <div style={{
+              <div className="form-panel" style={{
                 backgroundColor: '#333',
                 padding: '20px',
                 borderRadius: '10px',
@@ -1421,7 +1421,7 @@ function InventoryManagerEnhanced() {
                 </p>
                 
                 {availableBackups.length === 0 ? (
-                  <div style={{
+                  <div className="form-panel" style={{
                     padding: '20px',
                     textAlign: 'center',
                     backgroundColor: '#444',
@@ -1452,7 +1452,7 @@ function InventoryManagerEnhanced() {
                             transition: 'all 0.3s'
                           }}
                         >
-                          <div style={{
+                          <div className="flow-row" style={{
                             display: 'flex',
                             justifyContent: 'space-between',
                             alignItems: 'flex-start',
@@ -1489,7 +1489,7 @@ function InventoryManagerEnhanced() {
                       ))}
                     </div>
                     
-                    <div style={{
+                    <div className="flow-row" style={{
                       display: 'flex',
                       justifyContent: 'center'
                     }}>
@@ -1531,7 +1531,7 @@ function InventoryManagerEnhanced() {
                         borderRadius: '8px',
                         border: '1px solid #2196F3'
                       }}>
-                        <div style={{
+                        <div className="flow-row" style={{
                           color: '#2196F3',
                           fontWeight: 'bold',
                           marginBottom: '8px',
@@ -1557,7 +1557,7 @@ function InventoryManagerEnhanced() {
               </div>
               
               {/* Database Status Information */}
-              <div style={{
+              <div className="form-panel" style={{
                 backgroundColor: '#333',
                 padding: '20px',
                 borderRadius: '10px'
@@ -1568,7 +1568,7 @@ function InventoryManagerEnhanced() {
                   marginBottom: '15px'
                 }}>📊 Database Status</h4>
                 
-                <div style={{
+                <div className="field-grid" style={{
                   display: 'grid',
                   gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
                   gap: '10px'

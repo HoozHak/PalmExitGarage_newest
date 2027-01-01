@@ -81,7 +81,7 @@ export default function PartsCatalog({parts,reload,error,loading}) {
       </div>
     </form> : <>
       <div className="part-tools">
-        <input type="search" aria-label="Search parts" placeholder="Part #, brand or name — try 51348 or NGK" value={query} onChange={e=>setQuery(e.target.value)}/>
+        <input type="search" aria-label="Search parts" placeholder="Part #, brand or name" value={query} onChange={e=>setQuery(e.target.value)}/>
         <select aria-label="Category" value={category} onChange={e=>setCategory(e.target.value)}>
           <option value="">All categories</option>{categories.map(c=><option key={c}>{c}</option>)}
         </select>

@@ -314,10 +314,10 @@ function AddCustomer() {
       color: '#FFD329'
     }}>
       <Navigation />
-      <div style={{
+      <div className="form-panel" style={{
         padding: '20px'
       }}>
-      <div style={{
+      <div className="form-panel" style={{
         maxWidth: '600px',
         margin: '0 auto',
         backgroundColor: '#333',
@@ -335,7 +335,7 @@ function AddCustomer() {
         </h2>
         
         <form onSubmit={handleSubmit}>
-          <div style={{
+          <div className="field-grid" style={{
             display: 'grid',
             gridTemplateColumns: '1fr 1fr',
             gap: '20px',
@@ -398,7 +398,7 @@ function AddCustomer() {
             </div>
           </div>
 
-          <div style={{
+          <div className="field-grid" style={{
             display: 'grid',
             gridTemplateColumns: '1fr 1fr',
             gap: '20px',
@@ -484,7 +484,7 @@ function AddCustomer() {
             />
           </div>
 
-          <div style={{
+          <div className="field-grid" style={{
             display: 'grid',
             gridTemplateColumns: '2fr 1fr 1fr',
             gap: '20px',
@@ -532,7 +532,7 @@ function AddCustomer() {
                   color: '#FFD329',
                   fontSize: '16px'
                 }}
-                placeholder="FL"
+                placeholder="CA"
                 maxLength="2"
               />
             </div>
@@ -562,7 +562,7 @@ function AddCustomer() {
           </div>
 
           {/* Add Vehicle Toggle */}
-          <div style={{
+          <div className="form-panel" style={{
             marginBottom: '30px',
             padding: '20px',
             backgroundColor: '#444',
@@ -593,7 +593,7 @@ function AddCustomer() {
 
           {/* Vehicle Form Section */}
           {addVehicle && (
-            <div style={{
+            <div className="form-panel" style={{
               marginBottom: '30px',
               padding: '25px',
               backgroundColor: '#444',
@@ -610,7 +610,7 @@ function AddCustomer() {
               </h3>
 
               {/* Make/Model/Year Row */}
-              <div style={{
+              <div className="field-grid" style={{
                 display: 'grid',
                 gridTemplateColumns: '1fr 1fr 1fr',
                 gap: '20px',
@@ -710,7 +710,7 @@ function AddCustomer() {
               </div>
 
               {/* VIN and License Plate Row */}
-              <div style={{
+              <div className="field-grid" style={{
                 display: 'grid',
                 gridTemplateColumns: '2fr 1fr',
                 gap: '20px',
@@ -734,7 +734,7 @@ function AddCustomer() {
                       color: '#FFD329',
                       fontSize: '16px'
                     }}
-                    placeholder="Vehicle Identification Number"
+                    placeholder="17-character VIN"
                     maxLength="17"
                   />
                 </div>
@@ -763,7 +763,7 @@ function AddCustomer() {
               </div>
 
               {/* Color and Mileage Row */}
-              <div style={{
+              <div className="field-grid" style={{
                 display: 'grid',
                 gridTemplateColumns: '1fr 1fr',
                 gap: '20px',
@@ -815,7 +815,7 @@ function AddCustomer() {
               </div>
 
               {/* Engine Size and Transmission Row */}
-              <div style={{
+              <div className="field-grid" style={{
                 display: 'grid',
                 gridTemplateColumns: '1fr 1fr',
                 gap: '20px',
@@ -895,7 +895,7 @@ function AddCustomer() {
             </div>
           )}
 
-          <div style={{
+          <div className="flow-row" style={{
             display: 'flex',
             gap: '15px',
             justifyContent: 'center'

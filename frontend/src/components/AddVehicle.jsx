@@ -233,10 +233,10 @@ function AddVehicle() {
       color: '#FFD329'
     }}>
       <Navigation />
-      <div style={{
+      <div className="form-panel" style={{
         padding: '20px'
       }}>
-      <div style={{
+      <div className="form-panel" style={{
         maxWidth: '800px',
         margin: '0 auto',
         backgroundColor: '#333',
@@ -273,7 +273,7 @@ function AddVehicle() {
                 color: '#FFD329',
                 fontSize: '16px'
               }}
-              placeholder="Search by name, phone, or customer ID..."
+              placeholder="Name, phone or ID"
             />
             {showCustomerDropdown && filteredCustomers.length > 0 && (
               <div style={{
@@ -318,7 +318,7 @@ function AddVehicle() {
           </div>
 
           {/* Vehicle Make/Model/Year */}
-          <div style={{
+          <div className="field-grid" style={{
             display: 'grid',
             gridTemplateColumns: '1fr 1fr 1fr',
             gap: '20px',
@@ -421,7 +421,7 @@ function AddVehicle() {
           </div>
 
           {/* VIN and License Plate */}
-          <div style={{
+          <div className="field-grid" style={{
             display: 'grid',
             gridTemplateColumns: '2fr 1fr',
             gap: '20px',
@@ -445,7 +445,7 @@ function AddVehicle() {
                   color: '#FFD329',
                   fontSize: '16px'
                 }}
-                placeholder="Vehicle Identification Number"
+                placeholder="17-character VIN"
                 maxLength="17"
               />
             </div>
@@ -474,7 +474,7 @@ function AddVehicle() {
           </div>
 
           {/* Color and Mileage */}
-          <div style={{
+          <div className="field-grid" style={{
             display: 'grid',
             gridTemplateColumns: '1fr 1fr',
             gap: '20px',
@@ -526,7 +526,7 @@ function AddVehicle() {
           </div>
 
           {/* Engine Size and Transmission */}
-          <div style={{
+          <div className="field-grid" style={{
             display: 'grid',
             gridTemplateColumns: '1fr 1fr',
             gap: '20px',
@@ -604,7 +604,7 @@ function AddVehicle() {
             />
           </div>
 
-          <div style={{
+          <div className="flow-row" style={{
             display: 'flex',
             gap: '15px',
             justifyContent: 'center'

@@ -182,7 +182,7 @@ function WorkOrderManagement() {
         color: '#FFD329'
       }}>
         <Navigation />
-        <div style={{
+        <div className="form-panel" style={{
           padding: '40px',
           textAlign: 'center',
           fontSize: '18px'
@@ -201,7 +201,7 @@ function WorkOrderManagement() {
         color: '#FFD329'
       }}>
         <Navigation />
-        <div style={{
+        <div className="form-panel" style={{
           padding: '40px',
           textAlign: 'center',
           color: '#f44336'
@@ -232,11 +232,11 @@ function WorkOrderManagement() {
       color: '#FFD329'
     }}>
       <Navigation />
-      <div style={{ padding: '20px' }}>
+      <div className="form-panel" style={{ padding: '20px' }}>
         <div style={{ maxWidth: '1400px', margin: '0 auto' }}>
           
           {/* Header */}
-          <div style={{
+          <div className="flow-row" style={{
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
@@ -247,7 +247,7 @@ function WorkOrderManagement() {
               color: '#FFD329',
               margin: 0
             }}>
-              Work Order Management
+              Work Orders
             </h2>
             <button
               onClick={() => navigate('/estimate')}
@@ -267,7 +267,7 @@ function WorkOrderManagement() {
           </div>
 
           {/* Filters */}
-          <div style={{
+          <div className="field-grid" style={{
             display: 'grid',
             gridTemplateColumns: '2fr 1fr',
             gap: '20px',
@@ -293,7 +293,7 @@ function WorkOrderManagement() {
                   color: '#FFD329',
                   fontSize: '16px'
                 }}
-                placeholder="Search by customer name, vehicle, or work order ID..."
+                placeholder="Customer, vehicle or ID"
               />
             </div>
             <div>
@@ -326,7 +326,7 @@ function WorkOrderManagement() {
           </div>
 
           {/* Work Orders List */}
-          <div style={{
+          <div className="form-panel" style={{
             backgroundColor: '#333',
             padding: '25px',
             borderRadius: '10px',
@@ -343,7 +343,7 @@ function WorkOrderManagement() {
             ) : (
               <div>
                 {/* Header */}
-                <div style={{
+                <div className="list-labels" style={{
                   display: 'grid',
                   gridTemplateColumns: '80px 2fr 1fr 1fr 1fr 1fr 200px',
                   gap: '15px',
@@ -367,7 +367,7 @@ function WorkOrderManagement() {
                 {/* Work Orders List */}
                 <div style={{ display: 'grid', gap: '10px' }}>
                   {filteredWorkOrders.map(workOrder => (
-                    <div
+                    <div className="job-card"
                       key={workOrder.work_order_id}
                       style={{
                         display: 'grid',
@@ -420,7 +420,7 @@ function WorkOrderManagement() {
                       
                       <div>
                         <select
-                          value={workOrder.status}
+                          aria-label={`Change status of work order #${workOrder.work_order_id}`} value={workOrder.status}
                           onChange={(e) => handleStatusUpdate(workOrder.work_order_id, e.target.value)}
                           style={{
                             padding: '6px 8px',
@@ -440,7 +440,7 @@ function WorkOrderManagement() {
                         </select>
                       </div>
                       
-                      <div style={{ display: 'flex', gap: '8px' }}>
+                      <div className="flow-row" style={{ display: 'flex', gap: '8px' }}>
                         <button
                           onClick={() => setSelectedWorkOrder(workOrder.work_order_id)}
                           style={{
@@ -489,14 +489,14 @@ function WorkOrderManagement() {
             fontSize: '14px',
             color: '#ccc'
           }}>
-            <strong>Note:</strong> Use the status dropdown for quick status changes, or click "View" for detailed work order management including full status change history and detailed editing options.
+            <strong>Note:</strong> Choose View to get a signature or download the PDF.
           </div>
         </div>
       </div>
 
       {/* Work Order Detail Modal */}
       {selectedWorkOrder && (
-        <div style={{
+        <div className="order-layer" style={{
           position: 'fixed',
           top: 0,
           left: 0,
@@ -509,7 +509,7 @@ function WorkOrderManagement() {
           justifyContent: 'center',
           padding: '20px'
         }}>
-          <div style={{
+          <div className="form-panel" style={{
             backgroundColor: '#222',
             borderRadius: '10px',
             padding: '20px',

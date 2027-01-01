@@ -338,14 +338,14 @@ function ExistingCustomer() {
       color: '#FFD329'
     }}>
       <Navigation />
-      <div style={{
+      <div className="form-panel" style={{
         padding: '20px'
       }}>
       <div style={{
         maxWidth: '1200px',
         margin: '0 auto'
       }}>
-        <div style={{
+        <div className="flow-row" style={{
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
@@ -365,7 +365,7 @@ function ExistingCustomer() {
           + New Customer
         </button>
         {/* Search Bar */}
-        <div style={{
+        <div className="form-panel" style={{
           backgroundColor: '#333',
           padding: '20px',
           borderRadius: '10px',
@@ -385,7 +385,7 @@ function ExistingCustomer() {
               color: '#FFD329',
               fontSize: '16px'
             }}
-            placeholder="Search by name, phone, email, or customer ID..."
+            placeholder="Name, phone, email or ID"
           />
           
           {/* Recent Customers or Search Results */}
@@ -419,7 +419,7 @@ function ExistingCustomer() {
                   onMouseOver={e => e.currentTarget.style.backgroundColor = '#555'}
                   onMouseOut={e => e.currentTarget.style.backgroundColor = '#444'}
                 >
-                  <div style={{
+                  <div className="person-card" style={{
                     display: 'grid',
                     gridTemplateColumns: '2fr 1fr 1fr 1fr',
                     gap: '15px',
@@ -471,7 +471,7 @@ function ExistingCustomer() {
                   onMouseOver={e => e.currentTarget.style.backgroundColor = '#555'}
                   onMouseOut={e => e.currentTarget.style.backgroundColor = '#444'}
                 >
-                  <div style={{
+                  <div className="person-card" style={{
                     display: 'grid',
                     gridTemplateColumns: '2fr 1fr 1fr 1fr',
                     gap: '15px',
@@ -516,20 +516,20 @@ function ExistingCustomer() {
         {customerHistory && !isLoading && (
           <div>
             {/* Customer Information */}
-            <div style={{
+            <div className="form-panel" style={{
               backgroundColor: '#333',
               padding: '25px',
               borderRadius: '10px',
               marginBottom: '30px'
             }}>
-              <div style={{
+              <div className="flow-row" style={{
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'flex-start',
                 marginBottom: '20px'
               }}>
                 <h3 style={{ margin: 0, color: '#FFD329' }}>Customer Information</h3>
-                <div style={{ display: 'flex', gap: '10px' }}>
+                <div className="flow-row" style={{ display: 'flex', gap: '10px' }}>
                   {!editMode ? (
                     <>
                       <button
@@ -624,7 +624,7 @@ function ExistingCustomer() {
               </div>
 
               {!editMode ? (
-                <div style={{
+                <div className="field-grid" style={{
                   display: 'grid',
                   gridTemplateColumns: '1fr 1fr',
                   gap: '20px'
@@ -647,7 +647,7 @@ function ExistingCustomer() {
                   </div>
                 </div>
               ) : (
-                <form style={{
+                <form className="field-grid" style={{
                   display: 'grid',
                   gridTemplateColumns: '1fr 1fr',
                   gap: '20px'
@@ -755,7 +755,7 @@ function ExistingCustomer() {
                       }}
                     />
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                  <div className="field-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                     <div>
                       <label style={{ display: 'block', marginBottom: '5px', fontWeight: 'bold' }}>State</label>
                       <input
@@ -797,13 +797,13 @@ function ExistingCustomer() {
             </div>
 
             {/* Vehicles */}
-            <div style={{
+            <div className="form-panel" style={{
               backgroundColor: '#333',
               padding: '25px',
               borderRadius: '10px',
               marginBottom: '30px'
             }}>
-              <div style={{
+              <div className="flow-row" style={{
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
@@ -851,9 +851,9 @@ function ExistingCustomer() {
                             border: '2px solid #FFD329'
                           }}
                         >
-                          <div style={{ marginBottom: '15px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <div className="flow-row" style={{ marginBottom: '15px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                             <h4 style={{ margin: 0, color: '#FFD329' }}>Editing Vehicle #{vehicle.vehicle_id}</h4>
-                            <div style={{ display: 'flex', gap: '8px' }}>
+                            <div className="flow-row" style={{ display: 'flex', gap: '8px' }}>
                               <button
                                 onClick={handleSaveVehicle}
                                 style={{
@@ -885,7 +885,7 @@ function ExistingCustomer() {
                               </button>
                             </div>
                           </div>
-                          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '10px' }}>
+                          <div className="field-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '10px' }}>
                             <div>
                               <label style={{ display: 'block', fontSize: '12px', marginBottom: '4px', fontWeight: 'bold' }}>Year</label>
                               <input
@@ -1021,7 +1021,7 @@ function ExistingCustomer() {
                           border: '1px solid #666'
                         }}
                       >
-                        <div style={{
+                        <div className="vehicle-card" style={{
                           display: 'grid',
                           gridTemplateColumns: '2fr 1fr 1fr 1fr',
                           gap: '15px',
@@ -1085,12 +1085,12 @@ function ExistingCustomer() {
             </div>
 
             {/* Repair History */}
-            <div style={{
+            <div className="form-panel" style={{
               backgroundColor: '#333',
               padding: '25px',
               borderRadius: '10px'
             }}>
-              <div style={{
+              <div className="flow-row" style={{
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
@@ -1127,7 +1127,7 @@ function ExistingCustomer() {
                       onMouseOver={e => e.currentTarget.style.backgroundColor = '#555'}
                       onMouseOut={e => e.currentTarget.style.backgroundColor = '#444'}
                     >
-                      <div style={{
+                      <div className="history-card" style={{
                         display: 'grid',
                         gridTemplateColumns: '2fr 1fr 1fr 1fr',
                         gap: '20px',
@@ -1195,7 +1195,7 @@ function ExistingCustomer() {
         
         {/* Full Work Order Detail Modal */}
         {showFullWorkOrderDetail && selectedWorkOrderId && (
-          <div style={{
+          <div className="order-layer" style={{
             position: 'fixed',
             top: 0,
             left: 0,
@@ -1226,7 +1226,7 @@ function ExistingCustomer() {
         
         {/* Work Order Form */}
         {showWorkOrderForm && selectedCustomer && (
-          <div style={{
+          <div className="order-layer" style={{
             position: 'fixed',
             top: 0,
             left: 0,

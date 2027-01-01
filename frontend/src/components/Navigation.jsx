@@ -1,111 +1,41 @@
-import React from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import React, {useEffect, useRef, useState} from 'react';
+import {NavLink, useLocation} from 'react-router-dom';
 
-function Navigation() {
-  const navigate = useNavigate();
-  const location = useLocation();
+const links = [
+  ['Home','/'], ['Estimate','/estimate'], ['Work Orders','/work-orders'],
+  ['New Customer','/customer/new'], ['Existing Customer','/customer/existing'],
+  ['Parts Inventory','/inventory/edit'], ['Vehicles','/vehicles'],
+  ['Reports','/reports'], ['Shop Settings','/settings'], ['Help','/help']
+];
 
-  const navItems = [
-    { label: 'Home', route: '/' },
-    { label: 'Estimate', route: '/estimate' },
-    { label: 'New Customer', route: '/customer/new' },
-    { label: 'Existing Customer', route: '/customer/existing' },
-    { label: 'Parts Inventory', route: '/inventory/edit' }
-  ];
-
-  const isActive = (route) => {
-    return location.pathname === route;
-  };
-
-  return (
-    <nav className="shop-nav" style={{
-      backgroundColor: '#222',
-      padding: '15px 30px',
-      borderBottom: '3px solid #FFD329',
-      display: 'flex',
-      alignItems: 'center',
-      gap: '30px',
-      position: 'sticky',
-      top: 0,
-      zIndex: 1000,
-      boxShadow: '0 2px 10px rgba(0,0,0,0.5)'
-    }}>
-      {/* Logo */}
-      <div 
-        onClick={() => navigate('/')}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          cursor: 'pointer',
-          marginRight: '20px'
-        }}
-      >
-        <img 
-          src="/logo.svg" 
-          alt="DH MotorWorks"
-          style={{ 
-            height: '50px',
-            width: 'auto'
-          }} 
-        />
-      </div>
-
-      {/* Navigation Tabs */}
-      <div style={{
-        display: 'flex',
-        gap: '5px',
-        flex: 1
-      }}>
-        {navItems.map((item, index) => (
-          <button
-            key={index}
-            onClick={() => navigate(item.route)}
-            style={{
-              backgroundColor: isActive(item.route) ? '#FFD329' : 'transparent',
-              color: isActive(item.route) ? '#000' : '#FFD329',
-              padding: '12px 20px',
-              fontSize: '16px',
-              fontWeight: 'bold',
-              border: isActive(item.route) ? 'none' : '2px solid #FFD329',
-              borderRadius: '8px',
-              cursor: 'pointer',
-              transition: 'all 0.2s ease',
-              whiteSpace: 'nowrap'
-            }}
-            onMouseOver={e => {
-              if (!isActive(item.route)) {
-                e.currentTarget.style.backgroundColor = '#FFD329';
-                e.currentTarget.style.color = '#000';
-              }
-            }}
-            onMouseOut={e => {
-              if (!isActive(item.route)) {
-                e.currentTarget.style.backgroundColor = 'transparent';
-                e.currentTarget.style.color = '#FFD329';
-              }
-            }}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Quick Actions */}
-      <div style={{
-        display: 'flex',
-        gap: '10px',
-        alignItems: 'center'
-      }}>
-        <div style={{
-          fontSize: '14px',
-          color: '#ccc',
-          fontStyle: 'italic'
-        }}>
-          Professional Auto Repair Services
-        </div>
-      </div>
-    </nav>
-  );
+export default function Navigation() {
+  const [open,setOpen] = useState(false);
+  const menu = useRef(null);
+  const trigger = useRef(null);
+  const {pathname} = useLocation();
+  useEffect(()=> {
+    if (!open) return;
+    const outside = event => { if (!menu.current?.contains(event.target)) setOpen(false); };
+    const escape = event => {
+      if (event.key==='Escape') { setOpen(false); trigger.current.focus(); }
+    };
+    document.addEventListener('pointerdown',outside);
+    document.addEventListener('keydown',escape);
+    return ()=> {
+      document.removeEventListener('pointerdown',outside);
+      document.removeEventListener('keydown',escape);
+    };
+  },[open]);
+  return <nav className="shop-nav" aria-label="Main" ref={menu}>
+    <NavLink className="nav-logo" to="/" aria-label="DH MotorWorks home"><b>DH</b>MotorWorks</NavLink>
+    <button ref={trigger} type="button" aria-expanded={open} aria-controls="shop-links" onClick={()=>setOpen(!open)}>
+      <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+        <path d={open?'M4 4L16 16M4 16L16 4':'M2 4H18M2 10H18M2 16H18'} stroke="currentColor" strokeWidth="2"/>
+      </svg>{open?'Close':'Menu'}
+    </button>
+    <div id="shop-links" data-open={open}>
+      {links.map(([label,path],i)=><NavLink key={path} to={path}
+        className={i>5 && pathname!==path?'compact-only':''} onClick={()=>setOpen(false)}>{label}</NavLink>)}
+    </div>
+  </nav>;
 }
-
-export default Navigation;

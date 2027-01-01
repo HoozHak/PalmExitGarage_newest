@@ -236,7 +236,7 @@ function EmailSettings() {
       color: '#FFD329'
     }}>
       <Navigation />
-      <div style={{ padding: '20px' }}>
+      <div className="form-panel" style={{ padding: '20px' }}>
         <div style={{ maxWidth: '800px', margin: '0 auto' }}>
           
           {/* Header */}
@@ -258,7 +258,7 @@ function EmailSettings() {
 
           <p>To email a work order, choose Work Orders → View → Download PDF. Attach the file in your email app. No messages are sent automatically.</p>
           {/* Time & Date Settings Section */}
-          <div style={{
+          <div className="form-panel" style={{
             backgroundColor: '#333',
             padding: '25px',
             borderRadius: '10px',
@@ -277,7 +277,7 @@ function EmailSettings() {
               marginBottom: '20px',
               border: '1px solid #666'
             }}>
-              <div style={{
+              <div className="flow-row" style={{
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center'
@@ -361,14 +361,14 @@ function EmailSettings() {
 
             {/* Custom Date and Time Inputs */}
             {timeSettings.useCustomTime && (
-              <div style={{
+              <div className="form-panel" style={{
                 backgroundColor: '#444',
                 padding: '20px',
                 borderRadius: '8px',
                 marginBottom: '20px',
                 border: '1px solid #666'
               }}>
-                <div style={{
+                <div className="field-grid" style={{
                   display: 'grid',
                   gridTemplateColumns: '1fr 1fr',
                   gap: '15px',
@@ -510,7 +510,7 @@ function EmailSettings() {
             </div>
 
             {/* Action Buttons */}
-            <div style={{
+            <div className="flow-row" style={{
               display: 'flex',
               gap: '15px',
               justifyContent: 'flex-start'
@@ -549,7 +549,7 @@ function EmailSettings() {
           </div>
 
           {/* Tax Settings Section */}
-          <div style={{
+          <div className="form-panel" style={{
             backgroundColor: '#333',
             padding: '25px',
             borderRadius: '10px',
@@ -600,7 +600,7 @@ function EmailSettings() {
               marginBottom: '20px',
               border: '1px solid #666'
             }}>
-              <div style={{
+              <div className="flow-row" style={{
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center'
@@ -620,7 +620,7 @@ function EmailSettings() {
             </div>
 
             {/* Tax Settings Form */}
-            <div style={{
+            <div className="field-grid" style={{
               display: 'grid',
               gridTemplateColumns: '1fr 1fr',
               gap: '20px',

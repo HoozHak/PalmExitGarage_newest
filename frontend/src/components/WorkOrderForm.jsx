@@ -274,14 +274,14 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
   const totals = calculateTotals();
 
   return (
-    <div style={{
+    <div className="order-form" style={{
       padding: '25px',
       backgroundColor: '#444',
       borderRadius: '10px',
       border: '2px solid #FFD329',
       marginBottom: '20px'
     }}>
-      <h3 style={{
+      <h3 className="flow-row" style={{
         marginTop: 0,
         marginBottom: '25px',
         color: '#FFD329',
@@ -326,7 +326,7 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
 
       {/* Vehicle Selection - Only show if no vehicle is pre-selected */}
       {!vehicleId && customerId && (
-        <div style={{
+        <div className="form-panel" style={{
           backgroundColor: '#333',
           padding: '20px',
           borderRadius: '10px',
@@ -380,7 +380,7 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
       )}
 
       {/* Current Mileage */}
-      <div style={{
+      <div className="form-panel" style={{
         backgroundColor: '#333',
         padding: '20px',
         borderRadius: '10px',
@@ -402,7 +402,7 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
             color: '#FFD329',
             fontSize: '16px'
           }}
-          placeholder="Enter current odometer reading (e.g., 45000)"
+          placeholder="Miles, e.g. 45000"
         />
         {errors.current_mileage && (
           <div style={{
@@ -427,7 +427,7 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
 
       {/* Parts Selection */}
       <div style={{ marginBottom: '25px' }}>
-        <div style={{
+        <div className="flow-row" style={{
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
@@ -452,7 +452,7 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
         </div>
 
         {selectedParts.map((selectedPart, index) => (
-          <div key={index} style={{
+          <div className="edit-line" key={index} style={{
             display: 'grid',
             gridTemplateColumns: '3fr 1fr 1fr 80px',
             gap: '15px',
@@ -462,7 +462,7 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
             <PartPicker parts={parts} value={selectedPart.part_id}
               onChange={id=>updatePartRow(index,'part_id',id)} />
 
-            <input
+            <label className="qty-field"><span>Quantity</span><input aria-label="Quantity"
               type="number"
               min="1"
               value={selectedPart.quantity}
@@ -476,7 +476,7 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
                 fontSize: '14px'
               }}
               placeholder="Qty"
-            />
+            /></label>
 
             <div style={{
               padding: '10px',
@@ -514,7 +514,7 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
 
       {/* Labor Selection */}
       <div style={{ marginBottom: '25px' }}>
-        <div style={{
+        <div className="flow-row" style={{
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
@@ -539,7 +539,7 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
         </div>
 
         {selectedLabor.map((selectedLaborItem, index) => (
-          <div key={index} style={{
+          <div className="edit-line" key={index} style={{
             display: 'grid',
             gridTemplateColumns: '3fr 1fr 1fr 80px',
             gap: '15px',
@@ -566,7 +566,7 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
               ))}
             </select>
 
-            <input
+            <label className="qty-field"><span>Hours</span><input aria-label="Hours"
               type="number"
               min="0.25"
               step="0.25"
@@ -581,7 +581,7 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
                 fontSize: '14px'
               }}
               placeholder="Hours"
-            />
+            /></label>
 
             <div style={{
               padding: '10px',
@@ -618,7 +618,7 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
       </div>
 
       {/* Notes and Totals */}
-      <div style={{
+      <div className="field-grid" style={{
         display: 'grid',
         gridTemplateColumns: '2fr 1fr',
         gap: '25px',
@@ -662,7 +662,7 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
             borderRadius: '5px',
             border: '1px solid #666'
           }}>
-            <div style={{
+            <div className="flow-row" style={{
               display: 'flex',
               justifyContent: 'space-between',
               marginBottom: '8px',
@@ -671,7 +671,7 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
               <span>Parts:</span>
               <strong>{formatCurrency(totals.partsTotal)}</strong>
             </div>
-            <div style={{
+            <div className="flow-row" style={{
               display: 'flex',
               justifyContent: 'space-between',
               marginBottom: '8px',
@@ -680,7 +680,7 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
               <span>Labor:</span>
               <strong>{formatCurrency(totals.laborTotal)}</strong>
             </div>
-            <div style={{
+            <div className="flow-row" style={{
               display: 'flex',
               justifyContent: 'space-between',
               marginBottom: '8px',
@@ -691,7 +691,7 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
               <span>Subtotal:</span>
               <strong>{formatCurrency(totals.subtotal)}</strong>
             </div>
-            <div style={{
+            <div className="flow-row" style={{
               display: 'flex',
               justifyContent: 'space-between',
               marginBottom: '8px',
@@ -700,7 +700,7 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
               <span>Sales tax on parts:</span>
               <strong>{salesTax.rate == null ? "—" : formatCurrency(totals.tax)}</strong>
             </div>
-            <div style={{
+            <div className="flow-row" style={{
               display: 'flex',
               justifyContent: 'space-between',
               fontSize: '18px',

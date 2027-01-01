@@ -23,8 +23,8 @@ function Reports() {
   // Set default date range to current month
   useEffect(() => {
     const now = new Date();
-    const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
-    const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+    const firstDay = new Date(Date.UTC(now.getFullYear(), now.getMonth(), 1));
+    const lastDay = new Date(Date.UTC(now.getFullYear(), now.getMonth() + 1, 0));
     
     setDateRange({
       startDate: firstDay.toISOString().split('T')[0],
@@ -162,6 +162,7 @@ function Reports() {
 
   const formatDate = (dateString) => {
     return new Date(dateString).toLocaleDateString('en-US', {
+      timeZone: 'UTC',
       year: 'numeric',
       month: 'long',
       day: 'numeric'
@@ -173,7 +174,7 @@ function Reports() {
       <!DOCTYPE html>
       <html>
       <head>
-        <title>Palm Exit Garage - Business Report</title>
+        <title>DH MotorWorks - Business Report</title>
         <style>
           body { font-family: Arial, sans-serif; margin: 40px; line-height: 1.4; }
           .header { text-align: center; border-bottom: 3px solid #FFD329; padding-bottom: 20px; margin-bottom: 30px; }
@@ -185,12 +186,24 @@ function Reports() {
           th { background-color: #FFD329; }
           .total-row { font-weight: bold; background-color: #f5f5f5; }
           .date-range { text-align: center; margin-bottom: 20px; font-size: 16px; }
+          @media screen and (max-width:650px) {
+            body {margin:8px;font-size:14px;overflow-wrap:anywhere}
+            .header h1 {font-size:20px}
+            th, td {padding:5px 3px;font-size:12px}
+            table {table-layout:fixed}
+            .report-lines, .report-lines tbody {display:block}
+            .report-lines tr:first-child {display:none}
+            .report-lines tr {display:block;border:1px solid #ccc;border-radius:8px;padding:10px;margin-bottom:10px}
+            .report-lines td {display:flex;justify-content:space-between;gap:10px;text-align:right;font-size:14px}
+            .report-lines td::before {content:attr(data-label);font-weight:bold;color:#535760}
+            .report-lines td:last-child {border:0}
+          }
           @media print { body { margin: 20px; } }
         </style>
       </head>
       <body>
         <div class="header">
-          <h1>🏁 PALM EXIT GARAGE</h1>
+          <h1>🏁 DH MOTORWORKS</h1>
           <p>Professional Auto Repair Services</p>
         </div>
         
@@ -201,7 +214,7 @@ function Reports() {
         ${data.partsReport ? `
         <div class="section">
           <h3>Parts Profit Report</h3>
-          <table>
+          <table class="report-lines">
             <tr>
               <th>Part</th>
               <th>Quantity Sold</th>
@@ -211,19 +224,19 @@ function Reports() {
             </tr>
             ${data.partsReport.items.map(item => `
             <tr>
-              <td>${item.brand} - ${item.item}</td>
-              <td>${item.quantity}</td>
-              <td>${formatCurrency(item.total_revenue)}</td>
-              <td>${item.total_cost == null ? 'Cost unknown' : formatCurrency(item.total_cost)}</td>
-              <td>${item.profit == null ? 'Cost unknown' : formatCurrency(item.profit)}</td>
+              <td data-label="Part">${item.brand} - ${item.item}</td>
+              <td data-label="Quantity">${item.quantity}</td>
+              <td data-label="Revenue">${formatCurrency(item.total_revenue)}</td>
+              <td data-label="Cost">${item.total_cost == null ? 'Cost unknown' : formatCurrency(item.total_cost)}</td>
+              <td data-label="Profit">${item.profit == null ? 'Cost unknown' : formatCurrency(item.profit)}</td>
             </tr>
             `).join('')}
             <tr class="total-row">
-              <td><strong>TOTALS</strong></td>
-              <td><strong>${data.partsReport.summary.total_quantity}</strong></td>
-              <td><strong>${formatCurrency(data.partsReport.summary.total_revenue)}</strong></td>
-              <td><strong>${data.partsReport.summary.total_cost == null ? 'Cost unknown' : formatCurrency(data.partsReport.summary.total_cost)}</strong></td>
-              <td><strong>${data.partsReport.summary.total_profit == null ? 'Cost unknown' : formatCurrency(data.partsReport.summary.total_profit)}</strong></td>
+              <td data-label="Part"><strong>TOTALS</strong></td>
+              <td data-label="Quantity"><strong>${data.partsReport.summary.total_quantity}</strong></td>
+              <td data-label="Revenue"><strong>${formatCurrency(data.partsReport.summary.total_revenue)}</strong></td>
+              <td data-label="Cost"><strong>${data.partsReport.summary.total_cost == null ? 'Cost unknown' : formatCurrency(data.partsReport.summary.total_cost)}</strong></td>
+              <td data-label="Profit"><strong>${data.partsReport.summary.total_profit == null ? 'Cost unknown' : formatCurrency(data.partsReport.summary.total_profit)}</strong></td>
             </tr>
           </table>
         </div>
@@ -232,7 +245,7 @@ function Reports() {
         ${data.laborReport ? `
         <div class="section">
           <h3>Labor Profit Report</h3>
-          <table>
+          <table class="report-lines">
             <tr>
               <th>Labor Type</th>
               <th>Hours</th>
@@ -240,15 +253,15 @@ function Reports() {
             </tr>
             ${data.laborReport.items.map(item => `
             <tr>
-              <td>${item.labor_name}</td>
-              <td>${parseFloat(item.total_hours).toFixed(2)}</td>
-              <td>${formatCurrency(item.total_revenue)}</td>
+              <td data-label="Service">${item.labor_name}</td>
+              <td data-label="Hours">${parseFloat(item.total_hours).toFixed(2)}</td>
+              <td data-label="Revenue">${formatCurrency(item.total_revenue)}</td>
             </tr>
             `).join('')}
             <tr class="total-row">
-              <td><strong>TOTALS</strong></td>
-              <td><strong>${parseFloat(data.laborReport.summary.total_hours).toFixed(2)}</strong></td>
-              <td><strong>${formatCurrency(data.laborReport.summary.total_revenue)}</strong></td>
+              <td data-label="Service"><strong>TOTALS</strong></td>
+              <td data-label="Hours"><strong>${parseFloat(data.laborReport.summary.total_hours).toFixed(2)}</strong></td>
+              <td data-label="Revenue"><strong>${formatCurrency(data.laborReport.summary.total_revenue)}</strong></td>
             </tr>
           </table>
         </div>
@@ -283,7 +296,7 @@ function Reports() {
         ` : ''}
         
         <div style="margin-top: 40px; text-align: center; font-size: 12px; color: #666;">
-          <p>Generated on ${new Date().toLocaleDateString('en-US')} - Palm Exit Garage Business Report</p>
+          <p>Generated on ${new Date().toLocaleDateString('en-US')} - DH MotorWorks Business Report</p>
         </div>
       </body>
       </html>
@@ -297,7 +310,7 @@ function Reports() {
       color: '#FFD329'
     }}>
       <Navigation />
-      <div style={{ padding: '20px' }}>
+      <div className="form-panel" style={{ padding: '20px' }}>
         <div style={{
           maxWidth: '1200px',
           margin: '0 auto'
@@ -312,7 +325,7 @@ function Reports() {
           </h2>
 
           {!showPreview && (
-            <div style={{
+            <div className="form-panel" style={{
               backgroundColor: '#333',
               padding: '30px',
               borderRadius: '10px',
@@ -323,7 +336,7 @@ function Reports() {
               </h3>
 
               {/* Date Range Selection */}
-              <div style={{
+              <div className="field-grid" style={{
                 display: 'grid',
                 gridTemplateColumns: '1fr 1fr',
                 gap: '20px',
@@ -376,7 +389,7 @@ function Reports() {
                 <label style={{ display: 'block', marginBottom: '15px', fontWeight: 'bold', fontSize: '16px' }}>
                   📋 Select Report Types
                 </label>
-                <div style={{
+                <div className="field-grid" style={{
                   display: 'grid',
                   gridTemplateColumns: '1fr',
                   gap: '15px'
@@ -477,13 +490,13 @@ function Reports() {
 
           {/* Report Preview */}
           {showPreview && reportData && (
-            <div style={{
+            <div className="form-panel" style={{
               backgroundColor: '#333',
               padding: '30px',
               borderRadius: '10px',
               marginBottom: '30px'
             }}>
-              <div style={{
+              <div className="flow-row" style={{
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
@@ -508,7 +521,7 @@ function Reports() {
                 </button>
               </div>
 
-              <div style={{
+              <div className="report-preview" style={{
                 backgroundColor: 'white',
                 color: 'black',
                 padding: '30px',
@@ -517,11 +530,11 @@ function Reports() {
                 maxHeight: '600px',
                 overflowY: 'auto'
               }}>
-                <div dangerouslySetInnerHTML={{ __html: generatePrintHTML(reportData) }} />
+                <iframe title="Report preview" sandbox="" srcDoc={generatePrintHTML(reportData)} style={{display:"block",width:"100%",height:"58dvh",border:0}} />
               </div>
 
               {/* Actions */}
-              <div style={{
+              <div className="report-actions" style={{
                 display: 'flex',
                 gap: '20px',
                 alignItems: 'center',
@@ -543,7 +556,7 @@ function Reports() {
                   🖨️ Print Report
                 </button>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
+                <div className="report-email" style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
                   <input
                     type="email"
                     value={emailAddress}

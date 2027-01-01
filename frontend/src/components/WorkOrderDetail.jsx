@@ -138,7 +138,7 @@ function WorkOrderDetail({ workOrderId, onClose, onDeleted, onStatusChanged }) {
 
   if (isLoading) {
     return (
-      <div style={{
+      <div className="form-panel" style={{
         backgroundColor: '#333',
         borderRadius: '10px',
         padding: '40px',
@@ -152,7 +152,7 @@ function WorkOrderDetail({ workOrderId, onClose, onDeleted, onStatusChanged }) {
 
   if (error) {
     return (
-      <div style={{
+      <div className="form-panel" style={{
         backgroundColor: '#333',
         borderRadius: '10px',
         padding: '40px',
@@ -184,7 +184,7 @@ function WorkOrderDetail({ workOrderId, onClose, onDeleted, onStatusChanged }) {
   const { workOrder, parts, labor } = workOrderData;
 
   return (
-    <div style={{
+    <div className="order-view" style={{
       backgroundColor: '#333',
       borderRadius: '10px',
       padding: '30px',
@@ -193,7 +193,7 @@ function WorkOrderDetail({ workOrderId, onClose, onDeleted, onStatusChanged }) {
       color: '#FFD329'
     }}>
       {/* Header */}
-      <div style={{
+      <div className="order-heading" style={{
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'flex-start', flexWrap:'wrap', gap:'12px',
@@ -262,12 +262,12 @@ function WorkOrderDetail({ workOrderId, onClose, onDeleted, onStatusChanged }) {
             )}
           </div>
         </div>
-        <div style={{ display: 'flex', flexWrap:'wrap', gap: '10px' }}>
+        <div className="order-buttons" style={{ display: 'flex', flexWrap:'wrap', gap: '10px' }}>
           <DownloadOrder id={workOrderId}/>
           {!workOrder.signature_data && ['Estimate','Approved'].includes(workOrder.status) &&
             <button className="order-action" onClick={()=>setSigning(true)}>Get signature</button>}
           <button
-            onClick={() => setShowDeleteConfirm(true)}
+            className="order-delete" onClick={() => setShowDeleteConfirm(true)}
             style={{
               backgroundColor: '#f44336',
               color: 'white',
@@ -300,15 +300,15 @@ function WorkOrderDetail({ workOrderId, onClose, onDeleted, onStatusChanged }) {
         </div>
       </div>
 
-      <p style={{color:'#eee'}}>Download the PDF and attach it to an email to {workOrder.customer_email || 'the customer'}. Repair notes stay private.</p>
+      <p style={{color:'#eee'}}>Attach the PDF to your email. Private notes are excluded.</p>
       {/* Customer & Vehicle Info */}
-      <div style={{
+      <div className="field-grid" style={{
         display: 'grid',
         gridTemplateColumns: '1fr 1fr',
         gap: '25px',
         marginBottom: '25px'
       }}>
-        <div style={{
+        <div className="form-panel" style={{
           backgroundColor: '#444',
           padding: '20px',
           borderRadius: '8px'
@@ -320,7 +320,7 @@ function WorkOrderDetail({ workOrderId, onClose, onDeleted, onStatusChanged }) {
             <p><strong>Email:</strong> {workOrder.customer_email}</p>
           )}
         </div>
-        <div style={{
+        <div className="form-panel" style={{
           backgroundColor: '#444',
           padding: '20px',
           borderRadius: '8px'
@@ -341,7 +341,7 @@ function WorkOrderDetail({ workOrderId, onClose, onDeleted, onStatusChanged }) {
 
       {/* Parts Section */}
       {parts && parts.length > 0 && (
-        <div style={{
+        <div className="form-panel" style={{
           backgroundColor: '#444',
           padding: '20px',
           borderRadius: '8px',
@@ -350,7 +350,7 @@ function WorkOrderDetail({ workOrderId, onClose, onDeleted, onStatusChanged }) {
           <h3 style={{ margin: '0 0 15px 0', color: '#FFD329' }}>Parts ({parts.length})</h3>
           <div style={{ display: 'grid', gap: '10px' }}>
             {parts.map((part, index) => (
-              <div
+              <div className="charge-line"
                 key={index}
                 style={{
                   backgroundColor: '#555',
@@ -392,7 +392,7 @@ function WorkOrderDetail({ workOrderId, onClose, onDeleted, onStatusChanged }) {
 
       {/* Labor Section */}
       {labor && labor.length > 0 && (
-        <div style={{
+        <div className="form-panel" style={{
           backgroundColor: '#444',
           padding: '20px',
           borderRadius: '8px',
@@ -401,7 +401,7 @@ function WorkOrderDetail({ workOrderId, onClose, onDeleted, onStatusChanged }) {
           <h3 style={{ margin: '0 0 15px 0', color: '#FFD329' }}>Labor ({labor.length})</h3>
           <div style={{ display: 'grid', gap: '10px' }}>
             {labor.map((laborItem, index) => (
-              <div
+              <div className="charge-line"
                 key={index}
                 style={{
                   backgroundColor: '#555',
@@ -444,14 +444,14 @@ function WorkOrderDetail({ workOrderId, onClose, onDeleted, onStatusChanged }) {
       )}
 
       {/* Totals */}
-      <div style={{
+      <div className="form-panel" style={{
         backgroundColor: '#444',
         padding: '20px',
         borderRadius: '8px',
         marginBottom: '25px'
       }}>
         <h3 style={{ margin: '0 0 15px 0', color: '#FFD329' }}>Totals</h3>
-        <div style={{
+        <div className="order-totals" style={{
           display: 'grid',
           gridTemplateColumns: '1fr auto',
           gap: '10px',
@@ -491,7 +491,7 @@ function WorkOrderDetail({ workOrderId, onClose, onDeleted, onStatusChanged }) {
 
       {/* Notes */}
       {workOrder.notes && (
-        <div style={{
+        <div className="form-panel" style={{
           backgroundColor: '#444',
           padding: '20px',
           borderRadius: '8px',
@@ -506,7 +506,7 @@ function WorkOrderDetail({ workOrderId, onClose, onDeleted, onStatusChanged }) {
 
       {/* Signature Information */}
       {workOrder.signature_data && (
-        <div style={{
+        <div className="form-panel" style={{
           backgroundColor: '#444',
           padding: '20px',
           borderRadius: '8px'
@@ -514,7 +514,7 @@ function WorkOrderDetail({ workOrderId, onClose, onDeleted, onStatusChanged }) {
           <h3 style={{ margin: '0 0 15px 0', color: '#FFD329' }}>Customer Signature</h3>
           
           {/* Signature Image */}
-          <div style={{
+          <div className="form-panel" style={{
             backgroundColor: 'white',
             padding: '20px',
             borderRadius: '8px',
@@ -534,7 +534,7 @@ function WorkOrderDetail({ workOrderId, onClose, onDeleted, onStatusChanged }) {
           </div>
           
           {/* Signature Details */}
-          <div style={{
+          <div className="field-grid" style={{
             display: 'grid',
             gridTemplateColumns: '1fr 1fr 1fr',
             gap: '15px',
@@ -567,7 +567,7 @@ function WorkOrderDetail({ workOrderId, onClose, onDeleted, onStatusChanged }) {
       }}/>}
       {/* Delete Confirmation Modal */}
       {showDeleteConfirm && (
-        <div style={{
+        <div className="confirm-layer" style={{
           position: 'fixed',
           top: 0,
           left: 0,
@@ -579,7 +579,7 @@ function WorkOrderDetail({ workOrderId, onClose, onDeleted, onStatusChanged }) {
           justifyContent: 'center',
           zIndex: 2000
         }}>
-          <div style={{
+          <div className="form-panel" style={{
             backgroundColor: '#333',
             padding: '30px',
             borderRadius: '10px',
@@ -591,7 +591,7 @@ function WorkOrderDetail({ workOrderId, onClose, onDeleted, onStatusChanged }) {
               Are you sure you want to delete Work Order #{workOrder.work_order_id}? 
               This action cannot be undone.
             </p>
-            <div style={{ display: 'flex', gap: '15px', justifyContent: 'center' }}>
+            <div className="flow-row" style={{ display: 'flex', gap: '15px', justifyContent: 'center' }}>
               <button
                 onClick={handleDelete}
                 disabled={isDeleting}
