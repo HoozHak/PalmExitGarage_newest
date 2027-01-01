@@ -5,6 +5,7 @@ const db = require('./config/database');
 const { migrate } = require('./migrate');
 const privateShopAccess = require('./utils/privateShopAccess');
 const paperwork = require('./services/paperwork');
+const automatic = require('./services/automaticEmail');
 const emailService = require('./services/emailService');
 require('dotenv').config();
 
@@ -1018,7 +1019,7 @@ app.post('/api/work-orders', async (req, res) => {
     const partsTotal = parts.reduce(lineTotal,0);
     const subtotal = partsTotal + Math.round(labor.reduce(lineTotal,0));
     try {
-        const {order, tax} = await db.transaction(async client => {
+        const {order, tax, emailId} = await db.transaction(async client => {
             const settings = await client.query('SELECT tax_rate FROM tax_settings WHERE id=1 FOR SHARE');
             const rate = settings.rows[0]?.tax_rate ?? 0.0875;
             // The shop separately lists parts and ordinary repair labor.
@@ -1046,9 +1047,9 @@ app.post('/api/work-orders', async (req, res) => {
                 await paperwork.freeze(client,id,req.body);
                 await deductInventory(client,id);
             }
-            return {order:id, tax};
+            return {order:id, tax, emailId:approved ? await automatic.queue(client,id,'signed') : null};
         });
-        res.json({message:'Work order created successfully',work_order_id:order,total_cents:subtotal+tax,email_sent:false});
+        res.json({message:'Work order created successfully',work_order_id:order,total_cents:subtotal+tax,email_sent:false,...await automatic.deliver(db,emailId)});
     } catch (error) {
         console.error('Work order creation failed:',error.message);
         res.status(error.status || 500).json({error:error.status ? error.message : 'Unable to create work order; changes rolled back'});
@@ -1149,7 +1150,7 @@ app.put('/api/work-orders/:id/status', async (req,res) => {
     const status=statusMap[req.body.status];
     if(!status) return res.status(400).json({error:'Invalid status value'});
     try {
-        const deducted=await db.transaction(async client=>{
+        const {deducted,emailId}=await db.transaction(async client=>{
             const {rows}=await client.query('SELECT status,inventory_deducted FROM work_orders WHERE work_order_id=$1 FOR UPDATE',[req.params.id]);
             if(!rows.length) throw Object.assign(new Error('Work order not found'),{status:404});
             const current=rows[0];
@@ -1160,9 +1161,10 @@ app.put('/api/work-orders/:id/status', async (req,res) => {
             await client.query(`UPDATE work_orders SET status=$1::varchar, inventory_deducted=$2,
                 completed_at=CASE WHEN $1::varchar='completed' THEN coalesce(completed_at,now()) ELSE NULL END
                 WHERE work_order_id=$3`,[status,current.inventory_deducted || shouldDeduct,req.params.id]);
-            return current.inventory_deducted || shouldDeduct;
+            return {deducted:current.inventory_deducted || shouldDeduct,
+                emailId:current.status!==status ? await automatic.queue(client,req.params.id,status) : null};
         });
-        res.json({message:'Work order status updated',work_order_id:req.params.id,status:req.body.status,inventory_deducted:deducted});
+        res.json({message:'Work order status updated',work_order_id:req.params.id,status:req.body.status,inventory_deducted:deducted,...await automatic.deliver(db,emailId)});
     } catch(error) {res.status(error.status || 500).json({error:error.status ? error.message : 'Unable to update order status'});}
 });
 
@@ -1174,8 +1176,9 @@ app.put('/api/work-orders/:id/signature', async (req, res) => {
     if (!paperwork.validSignature(req.body) || status !== 'approved') {
         return res.status(400).json({error:'A signature, name and approved status are required'});
     }
+    let emailId;
     try {
-        await db.transaction(async client => {
+        emailId=await db.transaction(async client => {
             const {rows}=await client.query('SELECT inventory_deducted,status,signature_data FROM work_orders WHERE work_order_id=$1 FOR UPDATE',[workOrderId]);
             if(!rows.length) throw Object.assign(new Error('Work order not found'),{status:404});
             if(rows[0].signature_data || !['estimate','approved'].includes(rows[0].status))
@@ -1184,12 +1187,14 @@ app.put('/api/work-orders/:id/signature', async (req, res) => {
             if(!rows[0].inventory_deducted) await deductInventory(client,workOrderId);
             await client.query('UPDATE work_orders SET signature_data=$1,customer_signature_name=$2,signature_type=$3,status=$4,signed_date=$5,inventory_deducted=true,completed_at=NULL WHERE work_order_id=$6',
                 [signature_data,customer_signature_name,signature_type,status,new Date(),workOrderId]);
+            return automatic.queue(client,workOrderId,'signed');
         });
     } catch(error) { return res.status(error.status || 500).json({error:error.status ? error.message : 'Unable to save signature'}); }
-    res.json({message:'Signature saved',work_order_id:workOrderId,signature_type,email_sent:false});
+    res.json({message:'Signature saved',work_order_id:workOrderId,signature_type,email_sent:false,...await automatic.deliver(db,emailId)});
 });
 
 paperwork.register(app,db);
+automatic.register(app,db);
 require('./services/customerEmail')(app, db);
 
 // Serve the Vite production build and support React Router refreshes.
@@ -1213,6 +1218,7 @@ async function startServer() {
     const catalog = await db.pool.query('SELECT 1 FROM vehicle_reference LIMIT 1');
     if (!catalog.rowCount) await require('./seed_comprehensive_vehicles')();
 
+    automatic.recover(db).catch(()=>console.error('Could not recover queued emails'));
     return app.listen(port, '0.0.0.0', () => console.log('DH MotorWorks listening on port ' + port));
 }
 if (require.main === module) startServer().catch(error => {

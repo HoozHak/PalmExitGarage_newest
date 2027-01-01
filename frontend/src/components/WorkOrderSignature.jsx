@@ -1,3 +1,4 @@
+import {emailNotice} from './CustomerEmail.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import './WorkOrderSignature.css';
@@ -124,7 +125,7 @@ export default function WorkOrderSignature({ data, cancel, done }) {
     onCancel={e=>{e.preventDefault();close();}}>
     {saved ? <>
       <h2>Work order #{saved.work_order_id} signed</h2>
-      <p>Download the signed PDF and attach it to your email to <strong>{order.customer_email || order.customer_name}</strong>.</p>
+      <p>{emailNotice(saved.email_state) || 'Download the signed PDF to email it manually.'}</p>
       <div className="sign-row"><DownloadOrder id={saved.work_order_id}/><button onClick={close}>Done</button></div>
     </> : <>
       <div className="sign-row"><h2>Review and sign</h2><button disabled={saving} onClick={close}>Back</button></div>

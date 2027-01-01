@@ -186,7 +186,41 @@ test('PostgreSQL schema, API, auth, work orders and reports', async t=>{
         const approval={terms,labels:['TestBrand Filter T-1','Test Labor'],total_cents:6850,
           status:'approved',signature_data:signature,customer_signature_name:'Test',signature_type:'drawn'};
         await call('POST','/api/work-orders',{...order,...approval,labels:[]},409);
-        const signed=await call('POST','/api/work-orders',{...order,...approval});
+        await call('POST','/api/email/automatic',{enabled:true},409);
+        process.env.BREVO_API_KEY='testing';
+        const automatic=[];
+        global.fetch=async (target,opts)=>{
+            if(target.startsWith(url+'/')) return realFetch(target,opts);
+            automatic.push(JSON.parse(opts.body));
+            return new Response(JSON.stringify({messageId:'test-id'}),{status:automatic.length===4?403:201});
+        };
+        let signed;
+        try {
+            assert.equal((await call('GET','/api/email/status')).automatic,false);
+            await call('POST','/api/email/automatic',{enabled:true},401,false);
+            assert.equal((await call('POST','/api/email/automatic',{enabled:true})).automatic,true);
+            signed=await call('POST','/api/work-orders',{...order,...approval,notes:'private shop details'});
+            assert.equal(signed.email_state,'accepted');
+            assert.equal(automatic[0].to[0].email,'test@example.invalid');
+            assert.match(automatic[0].subject,/Signed work order/);
+            assert(!JSON.stringify(automatic[0]).includes('private shop details'));
+            assert.equal(Buffer.from(automatic[0].attachment[0].content,'base64').subarray(0,5).toString(),'%PDF-');
+            const path='/api/work-orders/'+signed.work_order_id+'/status';
+            await Promise.all([1,2].map(()=>call('PUT',path,{status:'Started'})));
+            assert.equal(automatic.length,2);
+            assert.match(automatic[1].subject,/Repair started/);
+            assert(!automatic[1].attachment);
+            await call('PUT',path,{status:'Complete'});
+            assert.match(automatic[2].attachment[0].name,/Service-Receipt/);
+            assert.match(automatic[2].textContent,/ready for pickup/);
+            assert.equal((await call('PUT',path,{status:'Cancelled'})).email_state,'declined');
+            await call('PUT',path,{status:'Approved'});
+            assert.equal((await call('GET','/api/email/orders/'+signed.work_order_id+'/update')).history[1].state,'declined');
+            await call('POST','/api/email/automatic',{enabled:false});
+        } finally {
+            global.fetch=realFetch;
+            delete process.env.BREVO_API_KEY;
+        }
         const pdfPath='/api/work-orders/'+signed.work_order_id+'/pdf';
         await call('GET',pdfPath,null,401,false);
         const pdf=await fetch(url+pdfPath,{headers:{authorization:auth}});

@@ -160,3 +160,12 @@ CREATE TABLE IF NOT EXISTS appointments (
          (start_time IS NOT NULL AND end_time IS NOT NULL AND start_time < end_time))
 );
 CREATE INDEX IF NOT EXISTS appointments_day_idx ON appointments(day,start_time);
+
+CREATE TABLE IF NOT EXISTS shop_email_settings (
+  id integer PRIMARY KEY CHECK (id=1),
+  enabled boolean NOT NULL DEFAULT false,
+  sender text, provider text, reply_to text
+);
+INSERT INTO shop_email_settings(id) VALUES(1) ON CONFLICT DO NOTHING;
+ALTER TABLE customer_email_log ADD COLUMN IF NOT EXISTS auto_event text;
+ALTER TABLE customer_email_log ADD COLUMN IF NOT EXISTS claimed_at timestamptz;

@@ -93,7 +93,7 @@ The Render port is provided through its environment. The compiled React applicat
 
 Choose **Review and sign work order** after selecting parts and labor. The customer can draw or type their signature and approve the displayed total. Back keeps the draft. Unsigned estimates and approved jobs also offer **Get signature** in Work Orders → View. New signed orders preserve the authorized line descriptions and terms. Older orders use current catalog descriptions.
 
-Choose **Download PDF** after signing or from Work Orders → View. Attach the downloaded file in your email app. Keep customer PDFs private. Repair notes and internal costs are excluded. Customer email prompts are paused. Provider configuration is optional for business reports.
+Choose **Download PDF** after signing or from Work Orders → View. Attach the downloaded file in your email app. Keep customer PDFs private. Repair notes and internal costs are excluded. For automatic customer email, verify the sender in Brevo, set BREVO_API_KEY, SHOP_EMAIL and SHOP_REPLY_TO in Render’s private environment, and redeploy. Use Shop Settings → Customer email to send a test to the shop inbox and enable automatic emails. Only future events trigger messages. Approval and signing send PDF copies, Started and Cancelled send updates, and Complete sends a service receipt with pickup information. Each event sends once per work order. Check Work Orders → View → Email customer for activity and manual resends. Provider acceptance does not establish delivery. Check the provider activity log before retrying an unconfirmed message. A change to the sender, provider or reply address requires enabling automatic email again.
 
 
 ### Backups and records

@@ -16,6 +16,16 @@ export function MailSettings() {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => { request('status').then(setConfig).catch(() => setNotice('Unable to check email setup.')); }, []);
+  async function toggle() {
+    const enabled = !config.automatic;
+    if (enabled && !window.confirm('Email customers when work is approved, signed, started, completed or cancelled? Only future changes will send email.')) return;
+    setBusy(true);
+    try {
+      setConfig(await request('automatic',{enabled}));
+      setNotice(enabled?'Automatic customer emails are on.':'Automatic customer emails are off.');
+    } catch (err) { setNotice(err.message); }
+    finally { setBusy(false); }
+  }
   async function test() {
     setBusy(true);
     try { setNotice((await request('test', {})).message); }
@@ -25,22 +35,27 @@ export function MailSettings() {
   return <section className="shop-mail">
     <h3>Customer email</h3>
     {config && (config.configured ? <>
-      <strong>Direct sending configured through {config.provider}</strong>
+      <strong>Automatic emails are {config.automatic?'on':'off'} · {config.provider}</strong>
       <p>From {config.sender} · Replies go to {config.replyTo}</p>
-      <button disabled={busy} onClick={test}>Send test to {config.replyTo}</button>
+      <div className="mail-actions">
+        <button type="button" disabled={busy} onClick={test}>Send test to shop</button>
+        <button type="button" className="primary" disabled={busy} onClick={toggle}>
+          Turn {config.automatic?'off':'on'} automatic emails
+        </button>
+      </div>
     </> : <>
-      <strong>Use your email app</strong>
+      <strong>Automatic emails are off. Connect a sender to turn them on.</strong>
       <p>Open a work order, choose Email customer and review the message. Open the draft in your email app and press Send there.</p>
       <details><summary>Set up direct sending</summary>
         <p>Verify the shop inbox with Brevo. Have the site administrator add BREVO_API_KEY and SHOP_EMAIL privately in Render. After deployment, send a test here.</p>
       </details>
     </>)}
-    <p>Saving or signing a work order never sends an email automatically.</p>
+    <p>When enabled, customers get a PDF when work is approved or signed, an update when repairs start or are cancelled, and an itemized receipt when work is complete. Draft estimates stay private.</p>
     <div role="status">{notice}</div>
   </section>;
 }
 
-const states = {accepted:'Accepted by provider', declined:'Declined by provider', pending:'Submitting', unknown:'Unconfirmed'};
+const states = {accepted:'Accepted by provider', declined:'Not sent', pending:'Submitting', unknown:'Unconfirmed'};
 export default function CustomerEmail({id, initialKind='document', close}) {
   const dialog = useRef(null);
   const [kind, setKind] = useState(initialKind);
@@ -90,6 +105,7 @@ export default function CustomerEmail({id, initialKind='document', close}) {
           onClick={() => { setKind(key); setNotice(''); }}>{label}</button>)}</div>
       <p>To <strong>{draft.valid ? draft.to : 'Update the customer’s email address first'}</strong></p>
       <strong>{draft.subject}</strong>
+      {draft.pdf && <p>{draft.config.configured?'Direct sending includes a PDF. ':''}For an email draft, attach the downloaded PDF yourself.</p>}
       <pre>{draft.text}</pre>
       {draft.config.configured && draft.valid ?
         <p>Sending from {draft.config.sender} · Replies go to {draft.config.replyTo}</p> :
@@ -103,8 +119,15 @@ export default function CustomerEmail({id, initialKind='document', close}) {
       </div>
       {link && link.length >= 1800 && <p>This message is long. Copy it into your email app to keep every line.</p>}
       {draft.history.length > 0 && <><h4>Recent direct emails</h4>
-        {draft.history.map(row => <p key={row.id}>{row.subject} · {row.recipient}<br/>
+        {draft.history.map(row => <p key={row.id}>{row.auto_event && 'Automatic · '}{row.subject} · {row.recipient}<br/>
           <strong>{states[row.state]}</strong> · {row.provider} · {new Date(row.created_at).toLocaleString()}</p>)}</>}
     </>}
   </dialog>, document.body);
+}
+
+export function emailNotice(state) {
+  if (state==='accepted') return 'Email accepted for sending. Delivery is not yet confirmed.';
+  if (state==='declined') return 'Saved, but email was not sent. Check the address and email settings.';
+  if (state) return 'Saved. Email is unconfirmed. Check Email customer and the provider before retrying.';
+  return '';
 }

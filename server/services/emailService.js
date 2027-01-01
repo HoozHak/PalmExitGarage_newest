@@ -16,7 +16,7 @@ function htmlFor(text) {
     <div style="padding:20px;border:1px solid #ddd">${safe.replaceAll('\n','<br>')}</div></div>`;
 }
 
-async function sendEmail({ to, subject, text, html }) {
+async function sendEmail({ to, subject, text, html, attachment }) {
   const { provider, configured, sender, replyTo } = settings();
   if (!configured || !valid(to)) throw new Error('Check the sender and recipient addresses.');
   const brevo = provider === 'Brevo';
@@ -28,6 +28,11 @@ async function sendEmail({ to, subject, text, html }) {
   } : {
     from: name + ' <' + sender + '>', to: [to], reply_to: replyTo, subject, text, html: content
   };
+  if (attachment) {
+    const {filename, content} = attachment;
+    if (brevo) payload.attachment = [{name:filename,content}];
+    else payload.attachments = [{filename,content}];
+  }
   const response = await fetch(brevo ? 'https://api.brevo.com/v3/smtp/email' : 'https://api.resend.com/emails', {
     method: 'POST', redirect: 'error', signal: AbortSignal.timeout(12000),
     headers: { 'Content-Type': 'application/json', ...(brevo

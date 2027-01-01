@@ -1,3 +1,4 @@
+import {emailNotice} from '../components/CustomerEmail.jsx';
 import React, { useState, useEffect } from 'react';
 import { loadTimeSettings } from '../utils/timeSettings.js';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -101,6 +102,8 @@ function WorkOrderManagement() {
       });
 
       if (response.ok) {
+        const {email_state} = await response.json();
+        if (email_state && email_state!=='accepted') alert(emailNotice(email_state));
         // Update the work order in the list
         setWorkOrders(workOrders.map(wo => 
           wo.work_order_id === workOrderId 

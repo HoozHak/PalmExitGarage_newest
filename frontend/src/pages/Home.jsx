@@ -13,7 +13,7 @@ const actions = [
   ['car', 'Vehicles', 'Find a vehicle or add one to a customer', '/vehicles'],
   ['box', 'Parts & Inventory', 'Check stock and update prices', '/inventory/edit'],
   ['chart', 'Sales & Reports', 'Review sales, profit and tax', '/reports'],
-  ['gear', 'Shop Settings', 'Manage tax and time', '/settings'],
+  ['gear', 'Shop Settings', 'Manage email, tax and time', '/settings'],
   ['help', 'Help', 'Get step-by-step instructions', '/help'],
 ]
 
@@ -103,6 +103,7 @@ export function Vehicles() {
 }
 
 const tips = [
+  ['How do I email customers?', 'In Shop Settings, send a test to the shop inbox, then turn on automatic emails. Under Work Orders, select View and Email customer to check email history or send another copy.',actions[6]],
   ['How do I schedule work or time off?', 'On the dashboard, choose a date under Shop schedule, then select Add appointment. Choose Time off to block a break or a whole day. Select an entry to change or remove it. Times are local to San Bernardino.', ['calendar','Shop schedule','/#schedule']],
   ['How do I print a quick quote?', 'Choose parts and labor, check the tax rate, then select Print Estimate. Quick quotes aren’t saved. To keep a record, choose Create Work Order on the dashboard.',actions[0]],
   ['How do I create a work order?', 'Choose Create Work Order. Find the customer or add a new one, then choose or add their vehicle. Enter mileage, parts and labor. Choose Review and sign work order for customer approval. Download the PDF or select Done to see open jobs.',createOrder],

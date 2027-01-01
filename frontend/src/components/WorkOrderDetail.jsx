@@ -1,3 +1,4 @@
+import CustomerEmail, {emailNotice} from './CustomerEmail.jsx';
 import WorkOrderSignature, { DownloadOrder } from './WorkOrderSignature.jsx';
 import React, { useState, useEffect } from 'react';
 
@@ -10,6 +11,8 @@ function WorkOrderDetail({ workOrderId, onClose, onDeleted, onStatusChanged }) {
   const [isDeleting, setIsDeleting] = useState(false);
   const [error, setError] = useState(null);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+  const [emailOpen,setEmailOpen] = useState(false);
+  const [notice,setNotice] = useState('');
   const [signing, setSigning] = useState(false);
 
   useEffect(() => {
@@ -89,6 +92,7 @@ function WorkOrderDetail({ workOrderId, onClose, onDeleted, onStatusChanged }) {
       });
       
       if (response.ok) {
+        setNotice(emailNotice((await response.json()).email_state));
         // Reload work order data to show updated status
         loadWorkOrderDetails();
         // Notify parent component that status has changed
@@ -264,6 +268,8 @@ function WorkOrderDetail({ workOrderId, onClose, onDeleted, onStatusChanged }) {
         </div>
         <div className="order-buttons" style={{ display: 'flex', flexWrap:'wrap', gap: '10px' }}>
           <DownloadOrder id={workOrderId}/>
+          <button type="button" className="order-action" onClick={()=>setEmailOpen(true)}>Email customer</button>
+          {emailOpen && <CustomerEmail id={workOrderId} close={()=>setEmailOpen(false)}/>}
           {!workOrder.signature_data && ['Estimate','Approved'].includes(workOrder.status) &&
             <button className="order-action" onClick={()=>setSigning(true)}>Get signature</button>}
           <button
@@ -300,7 +306,7 @@ function WorkOrderDetail({ workOrderId, onClose, onDeleted, onStatusChanged }) {
         </div>
       </div>
 
-      <p style={{color:'#eee'}}>Attach the PDF to your email. Private notes are excluded.</p>
+      <p style={{color:'#eee'}}>{notice || 'Choose Email customer to preview a message or check email history.'}</p>
       {/* Customer & Vehicle Info */}
       <div className="field-grid" style={{
         display: 'grid',

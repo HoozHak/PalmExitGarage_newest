@@ -43,7 +43,8 @@ async function freeze(client,id,body) {
 }
 
 function render(order) {
-  const doc = new PDF({size:'LETTER',margin:0,autoFirstPage:false,info:{Title:'DH MotorWorks - Work order #'+order.work_order_id}});
+  const receipt = order.status === 'completed';
+  const doc = new PDF({size:'LETTER',margin:0,autoFirstPage:false,info:{Title:'DH MotorWorks - '+(receipt?'Service receipt #':'Work order #')+order.work_order_id}});
   const ink = '#1b2632', muted = '#475969', gold = '#ffd329';
   let page = 0, y = 0;
   const font = (size,bold) => doc.font(bold ? 'Helvetica-Bold':'Helvetica').fontSize(size);
@@ -57,8 +58,8 @@ function render(order) {
     box(0,0,612,76,ink);
     box(0,76,612,4,gold);
     put('DH MotorWorks',36,24,283,22,true,'white');
-    put('WORK ORDER  #'+order.work_order_id,306,23,270,14,true,gold,'right');
-    put(date(order.created_at),306,45,270,9,false,'white','right');
+    put((receipt?'SERVICE RECEIPT  #':'WORK ORDER  #')+order.work_order_id,306,23,270,14,true,gold,'right');
+    put(date(order.completed_at || order.created_at),306,45,270,9,false,'white','right');
     box(36,747,540,1,'#d3dbe1');
     put('DH MotorWorks    /    Work order #'+order.work_order_id,36,758,408,9,true,muted);
     put('Page '+(++page),461,758,115,9,false,muted,'right');
@@ -107,7 +108,7 @@ function render(order) {
   box(312,y,264,30,gold);
   put('Order total',320,y+8,120,12,true);
   put(money(order.total_cents),436,y+8,132,12,true,ink,'right');
-  put('This work order does not confirm payment.',36,y+10,268,9,false,muted);
+  put('This document does not confirm payment.',36,y+10,268,9,false,muted);
   y+=47;
   const termsHeight=(order.terms||[]).reduce((n,line)=>n+height(line,540,9)+5,0);
   const name=order.customer_signature_name || '';
@@ -148,4 +149,4 @@ function register(app,db) {
     } catch { res.status(500).json({error:'Could not generate this PDF. Check the saved order and signature.'}); }
   });
 }
-module.exports = { register, freeze, validSignature, render };
+module.exports = { readOrder, register, freeze, validSignature, render };
