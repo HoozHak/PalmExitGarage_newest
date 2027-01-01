@@ -1,4 +1,3 @@
-import CustomerEmail from '../components/CustomerEmail.jsx';
 import React, { useState, useEffect } from 'react';
 import { loadTimeSettings } from '../utils/timeSettings.js';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -17,7 +16,6 @@ function WorkOrderManagement() {
   const [selectedWorkOrder, setSelectedWorkOrder] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [emailOrder, setEmailOrder] = useState(null);
 
   useEffect(() => {
     loadWorkOrders();
@@ -111,7 +109,6 @@ function WorkOrderManagement() {
             : wo
         ));
         
-        if (newStatus === "Complete" || newStatus === "Started") setEmailOrder(workOrderId);
         return true;
       } else {
         const error = await response.json();
@@ -497,7 +494,6 @@ function WorkOrderManagement() {
         </div>
       </div>
 
-      {emailOrder && <CustomerEmail id={emailOrder} initialKind="update" close={() => setEmailOrder(null)} />}
       {/* Work Order Detail Modal */}
       {selectedWorkOrder && (
         <div style={{

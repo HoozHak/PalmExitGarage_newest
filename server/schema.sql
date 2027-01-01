@@ -143,3 +143,5 @@ CREATE TABLE IF NOT EXISTS customer_email_log (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS email_order_idx ON customer_email_log(work_order_id,id DESC);
+
+ALTER TABLE work_orders ADD COLUMN IF NOT EXISTS signed_copy jsonb;

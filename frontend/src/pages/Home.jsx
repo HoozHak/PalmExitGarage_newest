@@ -10,7 +10,7 @@ const actions = [
   ['car', 'Vehicles', 'Find a vehicle or add one to a customer', '/vehicles'],
   ['box', 'Parts & Inventory', 'Check stock and update prices', '/inventory/edit'],
   ['chart', 'Sales & Reports', 'Review sales, profit and tax', '/reports'],
-  ['gear', 'Shop Settings', 'Manage tax, time and email', '/settings'],
+  ['gear', 'Shop Settings', 'Manage tax and time', '/settings'],
   ['help', 'Help', 'Get step-by-step instructions', '/help']
 ]
 

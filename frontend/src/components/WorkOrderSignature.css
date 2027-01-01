@@ -1,0 +1,17 @@
+.order-sign { box-sizing:border-box; width:min(640px,95vw); max-height:91dvh; padding:clamp(15px,4vw,30px); border:0; border-top:6px solid #ffd329; border-radius:12px; color:#1b2632; background:white; line-height:1.45; overflow-wrap:anywhere; margin:auto; }
+.order-sign::backdrop { background:#090c10d9; }
+.order-sign h2 { margin:0 auto 0 0; }
+.order-sign p { font-size:14px; margin:10px 0; }
+.order-sign fieldset { border:0; padding:0; margin:16px 0 0; min-width:0; }
+.order-sign .sign-row,.order-sign .sign-line { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+.order-sign .sign-line { justify-content:space-between; padding:8px 0; border-bottom:1px solid #ddd; margin:0; }
+.order-sign button,.order-action { font:600 14px/1.4 system-ui; color:white; background:#273343; border:0; border-radius:7px; padding:10px 14px; cursor:pointer; }
+button.order-action,.order-sign button[aria-pressed=true],.order-sign button.order-action { background:#ffd329; color:#191919; }
+.order-sign button:disabled,.order-action:disabled { opacity:.5; cursor:default; }
+.order-sign input[type=text],.order-sign canvas,.order-sign .sign-name { display:block; background:white; border:1px solid #8b98a6; box-sizing:border-box; width:100%; margin:6px 0 12px; color:#192329; border-radius:6px; }
+.order-sign input[type=text] { font-size:17px; padding:10px; }
+.order-sign canvas { touch-action:none; cursor:crosshair; }
+.order-sign .sign-name { padding:16px; font:italic 28px Georgia,serif; }
+.order-sign .sign-agree { display:flex; align-items:flex-start; gap:10px; margin:16px 0; }
+.sign-agree input { width:20px; height:20px; flex:none; }
+.order-sign [role=alert] { color:#a21c21; }

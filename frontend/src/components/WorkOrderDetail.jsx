@@ -1,4 +1,4 @@
-import CustomerEmail from '../components/CustomerEmail.jsx';
+import WorkOrderSignature, { DownloadOrder } from './WorkOrderSignature.jsx';
 import React, { useState, useEffect } from 'react';
 
 const API_BASE = '/api';
@@ -10,7 +10,7 @@ function WorkOrderDetail({ workOrderId, onClose, onDeleted, onStatusChanged }) {
   const [isDeleting, setIsDeleting] = useState(false);
   const [error, setError] = useState(null);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
-  const [emailKind, setEmailKind] = useState(null);
+  const [signing, setSigning] = useState(false);
 
   useEffect(() => {
     if (workOrderId) {
@@ -91,7 +91,6 @@ function WorkOrderDetail({ workOrderId, onClose, onDeleted, onStatusChanged }) {
       if (response.ok) {
         // Reload work order data to show updated status
         loadWorkOrderDetails();
-        if (newStatus === "Complete" || newStatus === "Started") setEmailKind("update");
         // Notify parent component that status has changed
         if (onStatusChanged) {
           onStatusChanged(workOrderId, newStatus);
@@ -197,7 +196,7 @@ function WorkOrderDetail({ workOrderId, onClose, onDeleted, onStatusChanged }) {
       <div style={{
         display: 'flex',
         justifyContent: 'space-between',
-        alignItems: 'flex-start',
+        alignItems: 'flex-start', flexWrap:'wrap', gap:'12px',
         marginBottom: '25px'
       }}>
         <div>
@@ -263,8 +262,10 @@ function WorkOrderDetail({ workOrderId, onClose, onDeleted, onStatusChanged }) {
             )}
           </div>
         </div>
-        <div style={{ display: 'flex', gap: '10px' }}>
-          <button className="mail-open" onClick={() => setEmailKind("document")}>Email customer</button>
+        <div style={{ display: 'flex', flexWrap:'wrap', gap: '10px' }}>
+          <DownloadOrder id={workOrderId}/>
+          {!workOrder.signature_data && ['Estimate','Approved'].includes(workOrder.status) &&
+            <button className="order-action" onClick={()=>setSigning(true)}>Get signature</button>}
           <button
             onClick={() => setShowDeleteConfirm(true)}
             style={{
@@ -299,6 +300,7 @@ function WorkOrderDetail({ workOrderId, onClose, onDeleted, onStatusChanged }) {
         </div>
       </div>
 
+      <p style={{color:'#eee'}}>Download the PDF and attach it to an email to {workOrder.customer_email || 'the customer'}. Repair notes stay private.</p>
       {/* Customer & Vehicle Info */}
       <div style={{
         display: 'grid',
@@ -558,7 +560,11 @@ function WorkOrderDetail({ workOrderId, onClose, onDeleted, onStatusChanged }) {
         </div>
       )}
 
-      {emailKind && <CustomerEmail id={workOrderId} initialKind={emailKind} close={() => setEmailKind(null)} />}
+      {signing && <WorkOrderSignature data={workOrderData} cancel={()=>setSigning(false)} done={()=>{
+        setSigning(false);
+        loadWorkOrderDetails();
+        onStatusChanged?.(workOrderId,'Approved');
+      }}/>}
       {/* Delete Confirmation Modal */}
       {showDeleteConfirm && (
         <div style={{

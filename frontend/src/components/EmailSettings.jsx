@@ -1,4 +1,3 @@
-import { MailSettings } from './CustomerEmail.jsx';
 import React, { useState, useEffect } from 'react';
 import Navigation from './Navigation.jsx';
 import {
@@ -253,11 +252,11 @@ function EmailSettings() {
               ⚙️ Settings
             </h2>
             <p style={{ color: '#ccc', margin: 0 }}>
-              Configure email and time settings for work orders
+              Manage time and tax settings for work orders
             </p>
           </div>
 
-          <MailSettings />
+          <p>To email a work order, choose Work Orders → View → Download PDF. Attach the file in your email app. No messages are sent automatically.</p>
           {/* Time & Date Settings Section */}
           <div style={{
             backgroundColor: '#333',

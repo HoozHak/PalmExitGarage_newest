@@ -4,6 +4,7 @@ const path = require('path');
 const db = require('./config/database');
 const { migrate } = require('./migrate');
 const privateShopAccess = require('./utils/privateShopAccess');
+const paperwork = require('./services/paperwork');
 const emailService = require('./services/emailService');
 require('dotenv').config();
 
@@ -973,7 +974,7 @@ app.get('/api/dashboard', async (req, res) => {
 
 app.get('/api/work-orders', (req, res) => {
     const query = `
-        SELECT wo.*, 
+        SELECT wo.work_order_id, wo.customer_id, wo.vehicle_id, wo.created_at, wo.status, wo.total_cents, wo.completed_at,
                CONCAT(c.first_name, ' ', c.last_name) as customer_name,
                CONCAT(v.year, ' ', v.make, ' ', v.model) as vehicle_desc
         FROM work_orders wo
@@ -1017,6 +1018,8 @@ app.post('/api/work-orders', async (req, res) => {
         return res.status(400).json({error:'Invalid work order totals or items'});
     }
     const approved = req.body.status === 'approved' && !!signature_data && !!customer_signature_name;
+    if ((req.body.status === 'approved' || signature_data) && (!approved || !paperwork.validSignature(req.body)))
+        return res.status(400).json({error:'Enter your name and sign the work order.'});
     const lineTotal = (sum,item) => sum + Number(item.quantity) * Number(item.cost_cents);
     const partsTotal = parts.reduce(lineTotal,0);
     const subtotal = partsTotal + Math.round(labor.reduce(lineTotal,0));
@@ -1036,7 +1039,7 @@ app.post('/api/work-orders', async (req, res) => {
             if (!vehicle.rowCount) throw Object.assign(new Error('Vehicle does not belong to customer'),{status:400});
             const result = await client.query(
                 'INSERT INTO work_orders (customer_id,vehicle_id,status,subtotal_cents,tax_cents,total_cents,tax_rate,notes,signature_data,customer_signature_name,signature_type,signed_date,inventory_deducted,taxable_sales_cents) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING work_order_id',
-                [customer_id,vehicle_id,approved?'approved':'estimate',subtotal,tax,subtotal+tax,rate,notes,signature_data,customer_signature_name,signature_type,signed_date,approved,partsTotal]);
+                [customer_id,vehicle_id,approved?'approved':'estimate',subtotal,tax,subtotal+tax,rate,notes,signature_data,customer_signature_name,signature_type,approved ? new Date() : null,approved,partsTotal]);
             const id = result.rows[0].work_order_id;
             if (current_mileage != null && current_mileage !== '') await client.query('UPDATE vehicles SET mileage=$1 WHERE vehicle_id=$2',[current_mileage,vehicle_id]);
             for (const part of parts) {
@@ -1045,7 +1048,10 @@ app.post('/api/work-orders', async (req, res) => {
             for (const item of labor) {
                 await client.query('INSERT INTO work_order_labor (work_order_id,labor_id,quantity,cost_cents) VALUES ($1,$2,$3,$4)',[id,item.labor_id,item.quantity,item.cost_cents]);
             }
-            if (approved) await deductInventory(client,id);
+            if (approved) {
+                await paperwork.freeze(client,id,req.body);
+                await deductInventory(client,id);
+            }
             return {order:id, tax};
         });
         res.json({message:'Work order created successfully',work_order_id:order,total_cents:subtotal+tax,email_sent:false});
@@ -1079,14 +1085,14 @@ app.get('/api/work-orders/:id', (req, res) => {
         SELECT wop.*, p.brand, p.item, p.part_number, p.description
         FROM work_order_parts wop
         JOIN parts p ON wop.part_id = p.part_id
-        WHERE wop.work_order_id = $1
+        WHERE wop.work_order_id = $1 ORDER BY wop.id
     `;
     
     const laborQuery = `
         SELECT wol.*, l.labor_name, l.description, l.estimated_time_hours
         FROM work_order_labor wol
         JOIN labor l ON wol.labor_id = l.labor_id
-        WHERE wol.work_order_id = $1
+        WHERE wol.work_order_id = $1 ORDER BY wol.id
     `;
     
     db.query(workOrderQuery, [req.params.id], (err, workOrderResult) => {
@@ -1171,21 +1177,25 @@ app.put('/api/work-orders/:id/signature', async (req, res) => {
     const { signature_data, customer_signature_name, signature_type, status, signed_date } = req.body;
     const workOrderId = req.params.id;
     
-    if (!signature_data || !customer_signature_name || !['approved'].includes(status)) {
+    if (!paperwork.validSignature(req.body) || status !== 'approved') {
         return res.status(400).json({error:'A signature, name and approved status are required'});
     }
     try {
         await db.transaction(async client => {
-            const {rows}=await client.query('SELECT inventory_deducted FROM work_orders WHERE work_order_id=$1 FOR UPDATE',[workOrderId]);
+            const {rows}=await client.query('SELECT inventory_deducted,status,signature_data FROM work_orders WHERE work_order_id=$1 FOR UPDATE',[workOrderId]);
             if(!rows.length) throw Object.assign(new Error('Work order not found'),{status:404});
+            if(rows[0].signature_data || !['estimate','approved'].includes(rows[0].status))
+                throw Object.assign(new Error('Only unsigned estimates and approved orders can be signed.'),{status:409});
+            await paperwork.freeze(client,workOrderId,req.body);
             if(!rows[0].inventory_deducted) await deductInventory(client,workOrderId);
             await client.query('UPDATE work_orders SET signature_data=$1,customer_signature_name=$2,signature_type=$3,status=$4,signed_date=$5,inventory_deducted=true,completed_at=NULL WHERE work_order_id=$6',
-                [signature_data,customer_signature_name,signature_type,status,signed_date || new Date().toISOString(),workOrderId]);
+                [signature_data,customer_signature_name,signature_type,status,new Date(),workOrderId]);
         });
     } catch(error) { return res.status(error.status || 500).json({error:error.status ? error.message : 'Unable to save signature'}); }
     res.json({message:'Signature saved',work_order_id:workOrderId,signature_type,email_sent:false});
 });
 
+paperwork.register(app,db);
 require('./services/customerEmail')(app, db);
 
 // Serve the Vite production build and support React Router refreshes.

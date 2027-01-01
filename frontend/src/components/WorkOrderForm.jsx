@@ -2,7 +2,7 @@ import PartPicker from '../components/PartPicker.jsx'
 import { useSalesTax, partsTax } from '../utils/useSalesTax.js'
 import SalesTaxNote from '../components/SalesTaxNote.jsx'
 import React, { useState, useEffect } from 'react';
-import { getWorkOrderTimestamp } from '../utils/timeSettings.js';
+import WorkOrderSignature from './WorkOrderSignature.jsx';
 
 const API_BASE = '/api';
 
@@ -43,27 +43,14 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
     }));
   }, [customerId, vehicleId]);
   
-  // Listen for messages from signature window
-  useEffect(() => {
-    const handleMessage = (event) => {
-      if (event.origin === window.location.origin && event.data?.type === 'WORK_ORDER_COMPLETED' && event.data.success) {
-        // Work order was successfully created and signed
-        if (onWorkOrderCreated) {
-          onWorkOrderCreated({ work_order_id: event.data.workOrderId });
-        }
-      }
-    };
-    
-    window.addEventListener('message', handleMessage);
-    return () => window.removeEventListener('message', handleMessage);
-  }, [onWorkOrderCreated]);
+  const [review, setReview] = useState(null);
 
   const loadParts = async () => {
     try {
       const response = await fetch(`${API_BASE}/parts`);
       if (response.ok) {
         const data = await response.json();
-        setParts(data.filter(part => part.in_stock)); // Only show in-stock parts
+        setParts(data);
       }
     } catch (error) {
       console.error('Error loading parts:', error);
@@ -240,6 +227,7 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
             part_id: p.part_id,
             quantity: parseInt(p.quantity),
             cost_cents: part.cost_cents,
+            part_number: part.part_number,
             brand: part.brand,
             item: part.item
           };
@@ -261,77 +249,26 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
       // Calculate totals
       const totalsData = calculateTotals();
       
-      // Get custom timestamp if time settings are configured
-      const timeInfo = getWorkOrderTimestamp();
-      
-      // Prepare data for signature window (NO work order ID yet)
-      const signatureData = {
-        workOrderData: {
-          work_order_id: null, // Will be set after signature
-          customer_id: workOrder.customer_id,
-          vehicle_id: workOrder.vehicle_id,
-          parts: partsData,
-          labor: laborData,
-          tax_rate: salesTax.rate,
-          notes: workOrder.notes,
-          current_mileage: parseInt(workOrder.current_mileage),
-          custom_timestamp: timeInfo.timestamp,
-          timezone_info: timeInfo.timezoneInfo,
-          display_time: timeInfo.displayTime,
-          subtotal_cents: totalsData.subtotal,
-          tax_cents: totalsData.tax,
-          total_cents: totalsData.total
-        },
-        customerData: customerData || {
-          customer_id: workOrder.customer_id,
-          first_name: 'Customer',
-          last_name: '',
-          phone: '',
-          email: ''
-        },
-        vehicleData: vehicleData || (workOrder.vehicle_id ? {
-          vehicle_id: workOrder.vehicle_id,
-          year: '',
-          make: '',
-          model: ''
-        } : null)
-      };
-      
-      // Open signature window FIRST (before creating work order)
-      if (!openSignatureWindow(signatureData)) return;
-      
-      // Reset form after signature window opens
-      setSelectedParts([{ part_id: '', quantity: 1 }]);
-      setSelectedLabor([{ labor_id: '', quantity: 1 }]);
-      setWorkOrder(prev => ({ ...prev, notes: '' }));
+      const vehicle = vehicleData || vehicles.find(v=>String(v.vehicle_id)===String(workOrder.vehicle_id));
       setErrors({});
-
+      setReview({
+        workOrder: {
+          customer_id: workOrder.customer_id, vehicle_id: workOrder.vehicle_id,
+          customer_name: [customerData?.first_name, customerData?.last_name].filter(Boolean).join(' '),
+          customer_email: customerData?.email,
+          vehicle_desc: [vehicle?.year,vehicle?.make,vehicle?.model].filter(Boolean).join(' '),
+          license_plate: vehicle?.license_plate,
+          notes: workOrder.notes, current_mileage: Number(workOrder.current_mileage),
+          tax_rate: salesTax.rate, tax_cents: totalsData.tax, total_cents: totalsData.total
+        },
+        parts: partsData, labor: laborData
+      });
     } catch (error) {
       console.error('Error:', error);
       alert('Error preparing work order: ' + error.message);
     } finally {
       setIsSubmitting(false);
     }
-  };
-
-  const openSignatureWindow = (signatureData) => {
-    // Keep customer information out of URL history and Render access logs.
-    const token = crypto.randomUUID();
-    const key = 'palmexit-work-order:' + token;
-    sessionStorage.setItem(key, JSON.stringify(signatureData));
-    const signatureWindow = window.open(
-      '/work-order-signature.html?token=' + token,
-      '_blank',
-      'width=900,height=900,scrollbars=yes,resizable=yes,toolbar=no,menubar=no,status=no'
-    );
-    if (signatureWindow) {
-      signatureWindow.focus();
-      setTimeout(() => sessionStorage.removeItem(key), 60000);
-      return true;
-    }
-    sessionStorage.removeItem(key);
-    alert('Please allow pop-ups for this site to open the signature window.');
-    return false;
   };
 
   const totals = calculateTotals();
@@ -694,7 +631,7 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
             fontWeight: 'bold',
             color: '#FFD329'
           }}>
-            Repair Notes
+            Repair notes (private)
           </label>
           <textarea
             value={workOrder.notes}
@@ -779,6 +716,8 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
         </div>
       </div>
 
+      {review && <WorkOrderSignature data={review} cancel={()=>setReview(null)}
+        done={result=>{setReview(null);onWorkOrderCreated(result);}}/>}
       {/* Submit Button */}
       <div style={{ textAlign: 'center' }}>
         <button
@@ -795,7 +734,7 @@ function WorkOrderForm({ customerId, vehicleId, customerData, vehicleData, onWor
             cursor: isSubmitting ? 'not-allowed' : 'pointer'
           }}
         >
-          {isSubmitting ? 'Creating Work Order...' : 'Submit Repair Order'}
+          {isSubmitting ? 'Creating Work Order...' : 'Review and sign work order'}
         </button>
       </div>
     </div>

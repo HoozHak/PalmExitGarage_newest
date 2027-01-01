@@ -145,11 +145,22 @@ test('PostgreSQL schema, API, auth, work orders and reports', async t=>{
         assert.equal(details.workOrder.tax_cents,350);
         const history=await call('GET','/api/customers/'+c.customer_id+'/history');
         assert(history.workOrders.some(row=>row.work_order_id===wo.work_order_id));
-        const signed=await call('POST','/api/work-orders',{...order,status:'approved',signature_data:'data:image/png;base64,aGVsbG8=',customer_signature_name:'Test',signature_type:'typed',signed_date:new Date().toISOString()});
+        const signature='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMgAAAA0CAAAAADqYyggAAABBUlEQVR4nO2YwQ6DMAxD8/8/za6UESdGk7G6+IRE7KcSBGnj2ERxbKJZiJumI26ajrjpDzrCL1Hh4KMiWIrCAbJyBklROFBYyiCfl8IB01IG13mFA8flDIaicBR5gNGnKBxVIGJ0KQpHmQgZPYrCUUdiRoeicNS6JnxnVhSFo6GoEzFF4gD37mvu8xBF40hvnYo6aTnlTcelSkz/pWMtWyx5meU7t9Ql1528978C58Jemf93mZ1Wbf+UxI/Ie3Zhd0K20yQ1GjjP99yMY7zjIoc13z0wO3XankrQ47PrORG/D3jAEDieHFrGJg5TzULcNB1x03TETdMRN01H3DQdcdN05DDTBxhzrWnVJX5XAAAAAElFTkSuQmCC';
+        const terms=await call('GET','/api/authorization');
+        const approval={terms,labels:['TestBrand Filter T-1','Test Labor'],total_cents:6850,
+          status:'approved',signature_data:signature,customer_signature_name:'Test',signature_type:'drawn'};
+        await call('POST','/api/work-orders',{...order,...approval,labels:[]},409);
+        const signed=await call('POST','/api/work-orders',{...order,...approval});
+        const pdfPath='/api/work-orders/'+signed.work_order_id+'/pdf';
+        await call('GET',pdfPath,null,401,false);
+        const pdf=await fetch(url+pdfPath,{headers:{authorization:auth}});
+        assert.equal(pdf.headers.get('content-type'),'application/pdf');
+        assert.match(pdf.headers.get('content-disposition'),/attachment/);
+        assert.equal(Buffer.from(await pdf.arrayBuffer()).subarray(0,5).toString(),'%PDF-');
         assert.deepEqual(await dashboard(),{open:1,pending:0,finished:1});
         assert.equal(await partCount(),6);
         assert((await call('GET','/api/work-orders/'+signed.work_order_id)).workOrder.signature_data);
-        await call('PUT','/api/work-orders/'+signed.work_order_id+'/signature',{status:'approved',signature_data:'data:image/png;base64,aGVsbG8=',customer_signature_name:'Test'});
+        await call('PUT','/api/work-orders/'+signed.work_order_id+'/signature',{status:'approved',signature_data:signature,customer_signature_name:'Test',signature_type:'typed'},409);
         assert.equal(await partCount(),6);
         await call('POST','/api/work-orders',{...order,parts:[{part_id:2147483647,quantity:1,cost_cents:100}]},500);
         assert.equal((await call('GET','/api/customers/'+c.customer_id+'/history')).workOrders.length,2);
@@ -164,7 +175,7 @@ test('PostgreSQL schema, API, auth, work orders and reports', async t=>{
         assert.equal(reports.taxReport.total_tax_collected,700);
         assert((await call('GET','/api/database/counts')).customers>=1);
         const unpriced=await call('POST','/api/work-orders',{...order,parts:[{part_id:filter.part_id,quantity:1,cost_cents:1499}]});
-        await call('PUT','/api/work-orders/'+unpriced.work_order_id+'/status',{status:'Approved'});
+        await call('PUT','/api/work-orders/'+unpriced.work_order_id+'/signature',{status:'approved',signature_type:'typed',customer_signature_name:'Test',signature_data:signature});
         const partial=await call('POST','/api/reports/generate',{startDate:'2020-01-01',endDate:'2099-01-01',reportTypes:{partsProfit:true}});
         assert.equal(partial.partsReport.summary.total_profit,null);
         assert.equal(partial.partsReport.summary.total_cost,null);
