@@ -6,6 +6,8 @@ const db=require('../config/database');
 const seed=require('../seed_comprehensive_vehicles');
 test('PostgreSQL schema, API, auth, work orders and reports', async t=>{
     assert.match(process.env.DATABASE_URL,/127\.0\.0\.1:55432\//,'Tests require the isolated local test server');
+    delete process.env.BREVO_API_KEY;
+    delete process.env.RESEND_API_KEY;
     await migrate();
     await migrate();
     await seed();
@@ -94,6 +96,48 @@ test('PostgreSQL schema, API, auth, work orders and reports', async t=>{
         assert.equal(await partCount(),8);
         await call('PUT','/api/work-orders/'+wo.work_order_id+'/status',{status:'Complete'});
         assert.deepEqual(await dashboard(),{open:0,pending:0,finished:1});
+        const endpoint='/api/email/orders/'+wo.work_order_id;
+        const receipt=endpoint+'/document';
+        await call('GET',receipt,null,401,false);
+        const draft=await call('GET',receipt);
+        assert.match(draft.text,/TestBrand Filter T-1/);
+        assert.match(draft.text,/Test Labor/);
+        assert.match(draft.text,/Sales tax  [$]3.50/);
+        assert.match(draft.text,/Total  [$]68.50/);
+        assert.match((await call('GET',endpoint+'/update')).text,/ready for pickup/);
+        assert.equal(draft.config.configured,false);
+        await call('POST',receipt,{key:draft.key},409);
+        process.env.BREVO_API_KEY='fake-brevo-key';
+        process.env.SHOP_EMAIL='shop@example.invalid';
+        process.env.SHOP_REPLY_TO='owner@example.invalid';
+        const realFetch=global.fetch;
+        const submissions=[];
+        global.fetch=async (target,opts)=>{
+            if(target.startsWith(url+'/')) return realFetch(target,opts);
+            submissions.push([target, JSON.parse(opts.body)]);
+            return new Response(JSON.stringify({messageId:'example',id:'example'}),{status:201});
+        };
+        try {
+            await call('POST',receipt,{key:draft.key},409);
+            const ready=await call('GET',receipt);
+            assert(!JSON.stringify(ready).includes('fake-brevo-key'));
+            assert.equal((await call('POST',receipt,{key:ready.key,to:'other@example.invalid'})).state,'accepted');
+            await call('POST',receipt,{key:ready.key},409);
+            assert.equal(submissions.length,1);
+            assert.equal(submissions[0][0],'https://api.brevo.com/v3/smtp/email');
+            assert.equal(submissions[0][1].to[0].email,'test@example.invalid');
+            assert.equal(submissions[0][1].replyTo.email,'owner@example.invalid');
+            assert.equal((await call('GET',receipt)).history[0].state,'accepted');
+            delete process.env.BREVO_API_KEY;
+            process.env.RESEND_API_KEY='fake-resend-key';
+            await call('POST','/api/email/test',{recipientEmail:'other@example.invalid'});
+            assert.equal(submissions[1][0],'https://api.resend.com/emails');
+            assert.equal(submissions[1][1].to[0],'owner@example.invalid');
+        } finally {
+            global.fetch=realFetch;
+            delete process.env.RESEND_API_KEY;
+            delete process.env.BREVO_API_KEY;
+        }
         const details=await call('GET','/api/work-orders/'+wo.work_order_id);
         assert.equal(details.workOrder.status,'Complete');
         assert.equal(details.parts.length,1);

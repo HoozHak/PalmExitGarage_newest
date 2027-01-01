@@ -5,7 +5,6 @@ const db = require('./config/database');
 const { migrate } = require('./migrate');
 const privateShopAccess = require('./utils/privateShopAccess');
 const emailService = require('./services/emailService');
-const configStore = require('./utils/configStore');
 require('dotenv').config();
 
 const app = express();
@@ -715,15 +714,12 @@ app.post('/api/reports/email', async (req, res) => {
     try {
         // Generate HTML email content
         const emailHTML = generateReportEmailHTML(reportData, startDate, endDate);
-        const subject = `Palm Exit Garage - Business Report (${formatDate(startDate)} - ${formatDate(endDate)})`;
+        const subject = `DH MotorWorks - Business Report (${formatDate(startDate)} - ${formatDate(endDate)})`;
         
-        // Use the existing email service
-        const emailService = require('./services/emailService');
-        
-        if (!emailService.isConfigured) {
+        if (!emailService.settings().configured) {
             return res.status(500).json({ 
                 error: 'Email service not configured', 
-                message: 'Please configure email settings in the Settings page before sending reports.' 
+                message: 'Direct sending is off. See Shop Settings for email setup.'
             });
         }
         
@@ -733,7 +729,7 @@ app.post('/api/reports/email', async (req, res) => {
             html: emailHTML
         });
         
-        console.log(`Report emailed successfully to ${emailAddress}`);
+
         res.json({ message: 'Report emailed successfully' });
     } catch (error) {
         console.error('Error emailing report:', error.message);
@@ -762,7 +758,7 @@ function generateReportEmailHTML(data, startDate, endDate) {
         <html>
         <head>
             <meta charset="UTF-8">
-            <title>Palm Exit Garage - Business Report</title>
+            <title>DH MotorWorks - Business Report</title>
             <style>
                 body { font-family: Arial, sans-serif; margin: 0; padding: 40px; line-height: 1.6; background-color: #f5f5f5; }
                 .container { max-width: 800px; margin: 0 auto; background-color: white; padding: 40px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
@@ -875,7 +871,7 @@ function generateReportEmailHTML(data, startDate, endDate) {
                 ` : ''}
                 
                 <div class="footer">
-                    <p>Generated on ${new Date().toLocaleDateString('en-US')} - Palm Exit Garage Business Report</p>
+                    <p>Generated on ${new Date().toLocaleDateString('en-US')} - DH MotorWorks Business Report</p>
                     <p>This report contains confidential business information.</p>
                 </div>
             </div>
@@ -1052,19 +1048,7 @@ app.post('/api/work-orders', async (req, res) => {
             if (approved) await deductInventory(client,id);
             return {order:id, tax};
         });
-        let emailSent = false;
-        if (approved && emailService.isConfigured) {
-            try {
-                const orderRow = (await db.pool.query('SELECT * FROM work_orders WHERE work_order_id=$1',[order])).rows[0];
-                const customer = (await db.pool.query('SELECT * FROM customers WHERE customer_id=$1',[customer_id])).rows[0];
-                const vehicle = (await db.pool.query('SELECT * FROM vehicles WHERE vehicle_id=$1',[vehicle_id])).rows[0];
-                const orderParts = (await db.pool.query('SELECT wp.*,p.brand,p.item,p.part_number,p.description FROM work_order_parts wp JOIN parts p USING(part_id) WHERE work_order_id=$1',[order])).rows;
-                const orderLabor = (await db.pool.query('SELECT wl.*,l.labor_name,l.description FROM work_order_labor wl JOIN labor l USING(labor_id) WHERE work_order_id=$1',[order])).rows;
-                await emailService.sendWorkOrderReceipt({workOrder:orderRow,customer,vehicle,parts:orderParts,labor:orderLabor});
-                emailSent = true;
-            } catch(error) { console.error('Order saved; receipt email failed:',error.message); }
-        }
-        res.json({message:'Work order created successfully',work_order_id:order,total_cents:subtotal+tax,email_sent:emailSent});
+        res.json({message:'Work order created successfully',work_order_id:order,total_cents:subtotal+tax,email_sent:false});
     } catch (error) {
         console.error('Work order creation failed:',error.message);
         res.status(error.status || 500).json({error:error.status ? error.message : 'Unable to create work order; changes rolled back'});
@@ -1199,420 +1183,10 @@ app.put('/api/work-orders/:id/signature', async (req, res) => {
                 [signature_data,customer_signature_name,signature_type,status,signed_date || new Date().toISOString(),workOrderId]);
         });
     } catch(error) { return res.status(error.status || 500).json({error:error.status ? error.message : 'Unable to save signature'}); }
-    {
-        // Automatically send receipt email when work order is signed (if email is configured)
-        if (emailService.isConfigured) {
-            try {
-                // Get work order data for email
-                const workOrderQuery = `
-                    SELECT wo.*, 
-                           c.first_name, c.last_name, c.phone, c.email, c.address, c.city, c.state, c.zip_code,
-                           v.year, v.make, v.model, v.vin, v.license_plate, v.mileage
-                    FROM work_orders wo
-                    JOIN customers c ON wo.customer_id = c.customer_id
-                    JOIN vehicles v ON wo.vehicle_id = v.vehicle_id
-                    WHERE wo.work_order_id = $1
-                `;
-                
-                const partsQuery = `
-                    SELECT wop.*, p.brand, p.item, p.part_number, p.description
-                    FROM work_order_parts wop
-                    JOIN parts p ON wop.part_id = p.part_id
-                    WHERE wop.work_order_id = $1
-                `;
-                
-                const laborQuery = `
-                    SELECT wol.*, l.labor_name, l.description, l.estimated_time_hours
-                    FROM work_order_labor wol
-                    JOIN labor l ON wol.labor_id = l.labor_id
-                    WHERE wol.work_order_id = $1
-                `;
-                
-                const workOrderResult = await new Promise((resolve, reject) => {
-                    db.query(workOrderQuery, [workOrderId], (err, results) => {
-                        if (err) reject(err);
-                        else resolve(results);
-                    });
-                });
-                
-                if (workOrderResult.length > 0) {
-                    const partsResult = await new Promise((resolve, reject) => {
-                        db.query(partsQuery, [workOrderId], (err, results) => {
-                            if (err) reject(err);
-                            else resolve(results);
-                        });
-                    });
-                    
-                    const laborResult = await new Promise((resolve, reject) => {
-                        db.query(laborQuery, [workOrderId], (err, results) => {
-                            if (err) reject(err);
-                            else resolve(results);
-                        });
-                    });
-                    
-                    const workOrder = workOrderResult[0];
-                    
-                    // Only send if customer has email
-                    if (workOrder.email) {
-                        const workOrderData = {
-                            workOrder: workOrder,
-                            customer: {
-                                first_name: workOrder.first_name,
-                                last_name: workOrder.last_name,
-                                phone: workOrder.phone,
-                                email: workOrder.email,
-                                address: workOrder.address,
-                                city: workOrder.city,
-                                state: workOrder.state,
-                                zip_code: workOrder.zip_code
-                            },
-                            vehicle: {
-                                year: workOrder.year,
-                                make: workOrder.make,
-                                model: workOrder.model,
-                                vin: workOrder.vin,
-                                license_plate: workOrder.license_plate,
-                                mileage: workOrder.mileage
-                            },
-                            parts: partsResult,
-                            labor: laborResult
-                        };
-                        
-                        // Send receipt email
-                        const emailResult = await emailService.sendWorkOrderReceipt(workOrderData);
-                        console.log(`Receipt email sent for signed Work Order #${workOrderId}:`, emailResult);
-                        
-                        res.json({ 
-                            message: `Work order signature saved successfully (${signature_type} signature). Receipt sent to ${workOrder.email}`,
-                            work_order_id: workOrderId,
-                            signature_type: signature_type,
-                            email_sent: true,
-                            email_recipient: workOrder.email
-                        });
-                    } else {
-                        console.log(`Work Order #${workOrderId} signed but no customer email found`);
-                        res.json({ 
-                            message: `Work order signature saved successfully (${signature_type} signature)`,
-                            work_order_id: workOrderId,
-                            signature_type: signature_type,
-                            email_sent: false,
-                            email_note: 'Customer email not found'
-                        });
-                    }
-                } else {
-                    res.json({ 
-                        message: `Work order signature saved successfully (${signature_type} signature)`,
-                        work_order_id: workOrderId,
-                        signature_type: signature_type
-                    });
-                }
-            } catch (emailError) {
-                console.error('Error sending receipt email after signature:', emailError);
-                // Still return success for signature save, but note email issue
-                res.json({ 
-                    message: `Work order signature saved successfully (${signature_type} signature). Receipt email failed to send.`,
-                    work_order_id: workOrderId,
-                    signature_type: signature_type,
-                    email_sent: false,
-                    email_error: emailError.message
-                });
-            }
-        } else {
-            // Email not configured, just return signature success
-            res.json({ 
-                message: `Work order signature saved successfully (${signature_type} signature)`,
-                work_order_id: workOrderId,
-                signature_type: signature_type
-            });
-        }
-    }
+    res.json({message:'Signature saved',work_order_id:workOrderId,signature_type,email_sent:false});
 });
 
-// ===== EMAIL SERVICE ENDPOINTS =====
-// Configure email service
-app.post('/api/email/configure', async (req, res) => {
-    if (process.env.NODE_ENV === 'production') return res.status(403).json({error:'Configure RESEND_API_KEY and SHOP_EMAIL in Render environment settings.'});
-    const { email, password, shopName } = req.body;
-    
-    if (!email || !password) {
-        return res.status(400).json({ error: 'Email and password are required' });
-    }
-    
-    try {
-        const success = await emailService.configure({ email, password, shopName });
-        if (success) {
-            res.json({ message: 'Email service configured successfully', email: email });
-        } else {
-            res.status(500).json({ error: 'Failed to configure email service' });
-        }
-    } catch (error) {
-        console.error('Email configuration error:', error);
-        res.status(500).json({ error: 'Email configuration failed: ' + error.message });
-    }
-});
-
-// Test email configuration
-app.post('/api/email/test', async (req, res) => {
-    const { recipientEmail } = req.body;
-    
-    if (!recipientEmail) {
-        return res.status(400).json({ error: 'Recipient email is required' });
-    }
-    
-    try {
-        const result = await emailService.sendTestEmail(recipientEmail);
-        res.json({ message: 'Test email sent successfully', ...result });
-    } catch (error) {
-        console.error('Test email error:', error);
-        res.status(500).json({ error: 'Failed to send test email: ' + error.message });
-    }
-});
-
-// Send work order receipt email
-app.post('/api/email/send-receipt/:workOrderId', async (req, res) => {
-    const workOrderId = req.params.workOrderId;
-    
-    try {
-        // Get work order data with all details
-        const workOrderQuery = `
-            SELECT wo.*, 
-                   CONCAT(c.first_name, ' ', c.last_name) as customer_name,
-                   c.first_name, c.last_name, c.phone, c.email, c.address, c.city, c.state, c.zip_code,
-                   v.year, v.make, v.model, v.vin, v.license_plate, v.mileage
-            FROM work_orders wo
-            JOIN customers c ON wo.customer_id = c.customer_id
-            JOIN vehicles v ON wo.vehicle_id = v.vehicle_id
-            WHERE wo.work_order_id = $1
-        `;
-        
-        const partsQuery = `
-            SELECT wop.*, p.brand, p.item, p.part_number, p.description
-            FROM work_order_parts wop
-            JOIN parts p ON wop.part_id = p.part_id
-            WHERE wop.work_order_id = $1
-        `;
-        
-        const laborQuery = `
-            SELECT wol.*, l.labor_name, l.description, l.estimated_time_hours
-            FROM work_order_labor wol
-            JOIN labor l ON wol.labor_id = l.labor_id
-            WHERE wol.work_order_id = $1
-        `;
-        
-        // Execute all queries
-        const workOrderResult = await new Promise((resolve, reject) => {
-            db.query(workOrderQuery, [workOrderId], (err, results) => {
-                if (err) reject(err);
-                else resolve(results);
-            });
-        });
-        
-        if (workOrderResult.length === 0) {
-            return res.status(404).json({ error: 'Work order not found' });
-        }
-        
-        const partsResult = await new Promise((resolve, reject) => {
-            db.query(partsQuery, [workOrderId], (err, results) => {
-                if (err) reject(err);
-                else resolve(results);
-            });
-        });
-        
-        const laborResult = await new Promise((resolve, reject) => {
-            db.query(laborQuery, [workOrderId], (err, results) => {
-                if (err) reject(err);
-                else resolve(results);
-            });
-        });
-        
-        const workOrder = workOrderResult[0];
-        
-        // Check if customer has email
-        if (!workOrder.email) {
-            return res.status(400).json({ error: 'Customer email not found' });
-        }
-        
-        // Prepare data for email template
-        const workOrderData = {
-            workOrder: workOrder,
-            customer: {
-                first_name: workOrder.first_name,
-                last_name: workOrder.last_name,
-                phone: workOrder.phone,
-                email: workOrder.email,
-                address: workOrder.address,
-                city: workOrder.city,
-                state: workOrder.state,
-                zip_code: workOrder.zip_code
-            },
-            vehicle: {
-                year: workOrder.year,
-                make: workOrder.make,
-                model: workOrder.model,
-                vin: workOrder.vin,
-                license_plate: workOrder.license_plate,
-                mileage: workOrder.mileage
-            },
-            parts: partsResult,
-            labor: laborResult
-        };
-        
-        // Send email
-        const result = await emailService.sendWorkOrderReceipt(workOrderData);
-        
-        res.json({
-            message: 'Work order receipt sent successfully',
-            workOrderId: workOrderId,
-            ...result
-        });
-        
-    } catch (error) {
-        console.error('Send receipt email error:', error);
-        res.status(500).json({ error: 'Failed to send receipt email: ' + error.message });
-    }
-});
-
-// Send work order completion email
-app.post('/api/email/send-completion/:workOrderId', async (req, res) => {
-    const workOrderId = req.params.workOrderId;
-    
-    try {
-        // Get work order data with all details
-        const workOrderQuery = `
-            SELECT wo.*, 
-                   CONCAT(c.first_name, ' ', c.last_name) as customer_name,
-                   c.first_name, c.last_name, c.phone, c.email, c.address, c.city, c.state, c.zip_code,
-                   v.year, v.make, v.model, v.vin, v.license_plate, v.mileage
-            FROM work_orders wo
-            JOIN customers c ON wo.customer_id = c.customer_id
-            JOIN vehicles v ON wo.vehicle_id = v.vehicle_id
-            WHERE wo.work_order_id = $1
-        `;
-        
-        const partsQuery = `
-            SELECT wop.*, p.brand, p.item, p.part_number, p.description
-            FROM work_order_parts wop
-            JOIN parts p ON wop.part_id = p.part_id
-            WHERE wop.work_order_id = $1
-        `;
-        
-        const laborQuery = `
-            SELECT wol.*, l.labor_name, l.description, l.estimated_time_hours
-            FROM work_order_labor wol
-            JOIN labor l ON wol.labor_id = l.labor_id
-            WHERE wol.work_order_id = $1
-        `;
-        
-        // Execute all queries
-        const workOrderResult = await new Promise((resolve, reject) => {
-            db.query(workOrderQuery, [workOrderId], (err, results) => {
-                if (err) reject(err);
-                else resolve(results);
-            });
-        });
-        
-        if (workOrderResult.length === 0) {
-            return res.status(404).json({ error: 'Work order not found' });
-        }
-        
-        const partsResult = await new Promise((resolve, reject) => {
-            db.query(partsQuery, [workOrderId], (err, results) => {
-                if (err) reject(err);
-                else resolve(results);
-            });
-        });
-        
-        const laborResult = await new Promise((resolve, reject) => {
-            db.query(laborQuery, [workOrderId], (err, results) => {
-                if (err) reject(err);
-                else resolve(results);
-            });
-        });
-        
-        const workOrder = workOrderResult[0];
-        
-        // Check if customer has email
-        if (!workOrder.email) {
-            return res.status(400).json({ error: 'Customer email not found' });
-        }
-        
-        // Prepare data for email template
-        const workOrderData = {
-            workOrder: workOrder,
-            customer: {
-                first_name: workOrder.first_name,
-                last_name: workOrder.last_name,
-                phone: workOrder.phone,
-                email: workOrder.email,
-                address: workOrder.address,
-                city: workOrder.city,
-                state: workOrder.state,
-                zip_code: workOrder.zip_code
-            },
-            vehicle: {
-                year: workOrder.year,
-                make: workOrder.make,
-                model: workOrder.model,
-                vin: workOrder.vin,
-                license_plate: workOrder.license_plate,
-                mileage: workOrder.mileage
-            },
-            parts: partsResult,
-            labor: laborResult
-        };
-        
-        // Send completion email
-        const result = await emailService.sendWorkOrderCompletion(workOrderData);
-        
-        res.json({
-            message: 'Work order completion email sent successfully',
-            workOrderId: workOrderId,
-            ...result
-        });
-        
-    } catch (error) {
-        console.error('Send completion email error:', error);
-        res.status(500).json({ error: 'Failed to send completion email: ' + error.message });
-    }
-});
-
-// Clear email configuration
-app.delete('/api/email/clear', async (req, res) => {
-    if (process.env.NODE_ENV === 'production') return res.status(403).json({error:'Remove email credentials from Render environment settings.'});
-    try {
-        const success = await emailService.clearConfiguration();
-        
-        if (success) {
-            console.log('Email configuration cleared via API');
-            res.json({ 
-                message: 'Email configuration cleared successfully',
-                cleared: true 
-            });
-        } else {
-            res.status(500).json({ error: 'Failed to clear email configuration' });
-        }
-    } catch (error) {
-        console.error('Clear email configuration error:', error);
-        res.status(500).json({ error: 'Error clearing email configuration: ' + error.message });
-    }
-});
-
-// Check email service status
-app.get('/api/email/status', async (req, res) => {
-    const savedConfig = await configStore.loadEmailConfig();
-    const hasPassword = await configStore.getDecryptedPassword() !== null;
-    
-    res.json({
-        configured: emailService.isConfigured,
-        shopEmail: emailService.shopEmail || null,
-        shopName: emailService.shopName || null,
-        hasSavedConfig: savedConfig !== null,
-        savedEmail: savedConfig?.email || null,
-        savedShopName: savedConfig?.shopName || null,
-        hasStoredPassword: hasPassword,
-        needsPassword: savedConfig !== null && !emailService.isConfigured && !hasPassword
-    });
-});
+require('./services/customerEmail')(app, db);
 
 // Serve the Vite production build and support React Router refreshes.
 app.use('/api', (req,res) => res.status(404).json({error:'API route not found'}));
@@ -1634,7 +1208,7 @@ async function startServer() {
     await migrate();
     const catalog = await db.pool.query('SELECT 1 FROM vehicle_reference LIMIT 1');
     if (!catalog.rowCount) await require('./seed_comprehensive_vehicles')();
-    await emailService.autoLoadConfiguration();
+
     return app.listen(port, '0.0.0.0', () => console.log('DH MotorWorks listening on port ' + port));
 }
 if (require.main === module) startServer().catch(error => {

@@ -91,7 +91,11 @@ The Render port is provided through its environment. The compiled React applicat
 
 ### Optional email
 
-Create a Resend account and verify a sender domain before sending receipts. Set `RESEND_API_KEY`, `SHOP_EMAIL` (verified sender), and optionally `SHOP_NAME` in the Render service environment. The app will use Resend over HTTPS, avoiding SMTP port restrictions. Local development retains the existing Gmail settings workflow. Production email secrets are managed in Render, so browser email configuration/clear is disabled in production.
+Open Work Orders, view a job and choose **Email customer**. Review the document or status update and the recipient. **Open email draft** launches the device's email app. Press Send there. For long messages or webmail use **Copy message**, then copy the recipient and subject separately. Drafts are not tracked. Starting or completing a repair opens a suggested update. Close it to skip. Signing, saving and changing status never send automatically. A service receipt summarizes the work and does not verify payment.
+
+For direct sending without a domain, verify a monitored sender inbox in [Brevo](https://help.brevo.com/hc/en-us/articles/208836149-Create-a-new-sender-From-name-and-From-email) and enable transactional sending. Brevo may rewrite unverified-domain sender addresses. Set `BREVO_API_KEY` and `SHOP_EMAIL` privately on Render. Alternatively use `RESEND_API_KEY` and a sender on a Resend-verified domain. Set only one provider key. Brevo takes priority. Set `SHOP_REPLY_TO` if replies should go to another monitored address. After deployment use **Shop Settings → Customer email** to send a test to the reply inbox. Verify the inbox and reply path before contacting customers. No provider password or API key goes into the frontend.
+
+The last five direct submissions appear on each order. Acceptance means the provider took the request. Check the provider log for delivery, bounces or uncertain submissions before resending. The database stores recipient, subject, provider, submission ID, state, preview hash and time until the order is deleted. No email body, internal notes, signature or purchase costs are saved in this log.
 
 ### Backups and records
 

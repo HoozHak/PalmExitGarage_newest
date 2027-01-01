@@ -1,0 +1,11 @@
+.shop-mail { box-sizing:border-box; background:#232426; color:#eee; border:1px solid #595959; border-radius:14px; padding:22px; line-height:1.5; overflow-wrap:anywhere; margin:0 auto 24px; }
+dialog.shop-mail { width:min(600px,94vw); max-height:90dvh; margin:auto; }
+dialog.shop-mail::backdrop { background:rgba(0,0,0,.76); }
+.shop-mail h3 { color:#ffd329; margin:0 auto 0 0; }
+.shop-mail pre { font:inherit; white-space:pre-wrap; background:white; color:#202630; padding:18px; border-radius:8px; max-height:34vh; overflow:auto; }
+.shop-mail .mail-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }
+.shop-mail a, .shop-mail button, .mail-open { display:inline-block; font:600 14px/1.4 system-ui; background:#393b40; color:white; padding:10px 14px; cursor:pointer; border:1px solid #666; border-radius:8px; text-decoration:none; }
+.shop-mail button[aria-pressed=true], .shop-mail a, .shop-mail .primary, .mail-open { background:#ffd329; color:#191919; border-color:#ffd329; }
+.shop-mail button:disabled { opacity:.55; cursor:wait; }
+.shop-mail [role=status]:not(:empty) { color:#ffd329; margin:12px 0; }
+.shop-mail summary { cursor:pointer; }
