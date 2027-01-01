@@ -1,0 +1,34 @@
+.shop-actions a:first-child { grid-column:1/-1 }
+.new-job { min-height:100dvh; background:#101114; color:#fafafa }
+.new-job main { width:min(880px,94%); margin:auto; padding:20px 0 48px; overflow-wrap:anywhere }
+.new-job h1 { margin:0 0 14px; font-size:30px }
+.new-job ol { margin:0 0 22px; display:flex; gap:6px; padding:0; list-style:none }
+.new-job li { flex:1; text-align:center; padding:10px 0; border-bottom:3px solid #464951; color:#c6c8ce; font-weight:600 }
+.new-job li[aria-current] { border-color:#ffd329; color:#ffd329 }
+.new-job main a { color:#ffd329; font-weight:650; text-underline-offset:4px }
+.choice-panel { padding:clamp(14px,3vw,26px); background:#212328; border-radius:14px }
+.choice-panel input { width:100%; display:block; color:#fff; background:#121417; margin:8px 0 18px; border:1px solid #60646d; padding:13px; font-size:16px; border-radius:8px }
+.choice-title,.new-job .choice { display:flex; align-items:center; justify-content:space-between; gap:10px }
+.choice-title { margin-bottom:16px; flex-wrap:wrap }
+.choice-title h2 { margin:0; font-size:22px }
+.choice-title strong { font-size:20px }
+.choice-title a { display:flex; align-items:center; min-height:44px }
+.new-job .choice { padding:14px; margin-top:10px; background:#303339; border-radius:10px; text-decoration:none; border:1px solid #484b53 }
+.new-job .choice:hover { border-color:#ffd329 }
+.new-job .choice strong { color:#fff; font-size:18px }
+.new-job .choice small { display:block; font-size:15px; color:#d9dbe2; font-weight:400 }
+.new-job .choice > span:last-child { font-size:26px }
+.job-links { display:flex; gap:10px; flex-wrap:wrap }
+.job-links a,.new-job main .add-record,.choice-panel button,.new-job [role=alert] button {
+  background:#ffd329; border:0; color:#16171a; font-size:16px; font-weight:700; border-radius:8px;
+  padding:12px 16px; text-align:center; text-decoration:none; cursor:pointer; justify-content:center
+}
+.job-links a + a,.choice-panel button { color:#ffd329; background:#303339 }
+.choice-panel button { width:100%; margin-top:12px }
+.new-job main > div:has(> .form-panel) { background:transparent!important; min-height:0!important }
+.new-job main > div > .form-panel:has(> .form-panel) { padding:0!important }
+@media(max-width:600px) {
+  .job-links,.job-links a,.choice-title .add-record { width:100% }
+  .new-job li { font-size:14px }
+  .new-job main { padding-top:14px }
+}

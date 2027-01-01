@@ -5,7 +5,7 @@ import WorkOrderForm from './WorkOrderForm.jsx';
 
 const API_BASE = '/api';
 
-function AddCustomer() {
+function AddCustomer({ onCreated }) {
   const navigate = useNavigate();
   const [formData, setFormData] = useState({
     first_name: '',
@@ -199,12 +199,14 @@ function AddCustomer() {
 
       if (!customerResponse.ok) {
         const error = await customerResponse.json();
-        throw new Error('Error adding customer: ' + error.message);
+        throw new Error(error.error || error.message || 'Could not add customer.');
       }
 
       const customerResult = await customerResponse.json();
       const customerId = customerResult.customer_id;
       
+      if (onCreated) return onCreated(customerId);
+
       // Store created customer info
       setCreatedCustomer({
         customer_id: customerId,
@@ -313,7 +315,7 @@ function AddCustomer() {
       minHeight: '100vh',
       color: '#FFD329'
     }}>
-      <Navigation />
+      {!onCreated && <Navigation />}
       <div className="form-panel" style={{
         padding: '20px'
       }}>
@@ -561,7 +563,7 @@ function AddCustomer() {
             </div>
           </div>
 
-          {/* Add Vehicle Toggle */}
+          {!onCreated && <>
           <div className="form-panel" style={{
             marginBottom: '30px',
             padding: '20px',
@@ -591,6 +593,7 @@ function AddCustomer() {
             </div>
           </div>
 
+          </>}
           {/* Vehicle Form Section */}
           {addVehicle && (
             <div className="form-panel" style={{
@@ -915,7 +918,7 @@ function AddCustomer() {
                 transition: 'background 0.2s'
               }}
             >
-              {isSubmitting ? 'Adding Customer...' : 'Add Customer'}
+              {isSubmitting ? 'Adding Customer...' : onCreated ? 'Save and choose vehicle' : 'Add Customer'}
             </button>
 
             <button

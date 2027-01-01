@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { loadTimeSettings } from '../utils/timeSettings'
 import './Home.css'
 
+const createOrder = ['wrench', 'Create Work Order', 'Choose a customer and vehicle', '/work-orders/new']
 const actions = [
   ['quote', 'Create Estimate', 'Calculate and print a quote', '/estimate'],
   ['jobs', 'Work Orders', 'Review estimates and track repairs', '/work-orders'],
@@ -11,7 +12,7 @@ const actions = [
   ['box', 'Parts & Inventory', 'Check stock and update prices', '/inventory/edit'],
   ['chart', 'Sales & Reports', 'Review sales, profit and tax', '/reports'],
   ['gear', 'Shop Settings', 'Manage tax and time', '/settings'],
-  ['help', 'Help', 'Get step-by-step instructions', '/help']
+  ['help', 'Help', 'Get step-by-step instructions', '/help'],
 ]
 
 const icons = {
@@ -32,7 +33,7 @@ function Icon({name}) {
   return <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={icons[name]} /></svg>
 }
 
-function useShopData(url, refresh = false) {
+export function useShopData(url, refresh = false) {
   const [result, setResult] = useState({})
   const [attempt, retry] = useState(0)
   useEffect(() => {
@@ -83,7 +84,7 @@ export default function Home() {
   const {data,error,retry} = useShopData('/api/dashboard?zone=' + encodeURIComponent(loadTimeSettings().timezone), true)
   return <Frame>
     <nav className="shop-actions" aria-label="Shop tasks">
-      {actions.map(([icon,name,detail,path]) =>
+      {[createOrder, ...actions].map(([icon,name,detail,path]) =>
         <Link key={path} to={path}>
           <span className="tile-icon"><Icon name={icon} /></span>
           <span><strong>{name}</strong><small>{detail}</small></span>
@@ -126,16 +127,16 @@ export function Vehicles() {
 }
 
 const tips = [
-  ['How do I print a quick quote?', 'Choose parts and labor, check the tax rate, then select Print Estimate. Quick quotes aren’t saved. To keep a record, start a work order from a customer’s file.',0],
-  ['How do I save an estimate or start a repair?', 'Find the customer or choose New Customer. Open their file, add the vehicle if needed, then choose Work Order beside the vehicle. Enter the parts and labor and save the estimate.',2],
-  ['Where do I find a car by its plate?', 'Enter the plate or VIN in Vehicles. Select a result to open the customer’s file and see their vehicles and repair history.',3],
-  ['Which jobs are still open?', 'Open jobs includes approved repairs and repairs marked Started. Pending estimates are waiting for approval. Completed today counts jobs marked Complete today. Select a count on the dashboard to see the matching work orders.',1],
-  ['How do I update stock?', 'Search by number, brand or name, then choose Edit. Enter the count on your shelf and the price to charge. Leave cost blank until you know what you paid. Save part to update the catalog. Approving an order deducts stock.',4],
-  ['How do I check sales?', 'Choose a date range and the reports you need, then generate the report.',5],
-  ['Where can I change the sales tax?', 'In Shop Settings, enter the combined percentage under Sales Tax and save. The shop applies it to parts, excluding ordinary repair labor and installation on used vehicles.',6]
+  ['How do I print a quick quote?', 'Choose parts and labor, check the tax rate, then select Print Estimate. Quick quotes aren’t saved. To keep a record, choose Create Work Order on the dashboard.',actions[0]],
+  ['How do I create a work order?', 'Choose Create Work Order. Find the customer or add a new one, then choose or add their vehicle. Enter mileage, parts and labor. Choose Review and sign work order for customer approval. Download the PDF or select Done to see open jobs.',createOrder],
+  ['Where do I find a car by its plate?', 'Enter the plate or VIN in Vehicles. Select a result to open the customer’s file and see their vehicles and repair history.',actions[3]],
+  ['Which jobs are still open?', 'Open jobs includes approved repairs and repairs marked Started. Pending estimates are waiting for approval. Completed today counts jobs marked Complete today. Select a count on the dashboard to see the matching work orders.',actions[1]],
+  ['How do I update stock?', 'Search by number, brand or name, then choose Edit. Enter the count on your shelf and the price to charge. Leave cost blank until you know what you paid. Save part to update the catalog. Approving an order deducts stock.',actions[4]],
+  ['How do I check sales?', 'Choose a date range and the reports you need, then generate the report.',actions[5]],
+  ['Where can I change the sales tax?', 'In Shop Settings, enter the combined percentage under Sales Tax and save. The shop applies it to parts, excluding ordinary repair labor and installation on used vehicles.',actions[6]]
 ]
 export function Help() {
-  return <Frame title="Help">{tips.map(([question,answer,index]) =>
+  return <Frame title="Help">{tips.map(([question,answer,action]) =>
     <details key={question}><summary>{question}</summary><p>{answer}</p>
-      <Link to={actions[index][3]}>{actions[index][1]} →</Link></details>)}</Frame>
+      <Link to={action[3]}>{action[1]} →</Link></details>)}</Frame>
 }

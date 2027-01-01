@@ -1,13 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { loadTimeSettings } from '../utils/timeSettings.js';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import Navigation from '../components/Navigation.jsx';
 import WorkOrderDetail from '../components/WorkOrderDetail.jsx';
 
 const API_BASE = '/api';
 
 function WorkOrderManagement() {
-  const navigate = useNavigate();
   const [workOrders, setWorkOrders] = useState([]);
   const [filteredWorkOrders, setFilteredWorkOrders] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
@@ -249,21 +248,10 @@ function WorkOrderManagement() {
             }}>
               Work Orders
             </h2>
-            <button
-              onClick={() => navigate('/estimate')}
-              style={{
-                backgroundColor: '#FFD329',
-                color: 'black',
-                padding: '10px 20px',
-                fontSize: '16px',
-                fontWeight: 'bold',
-                border: 'none',
-                borderRadius: '8px',
-                cursor: 'pointer'
-              }}
-            >
-              + Create New Estimate
-            </button>
+            <div className="job-links">
+              <Link to="/work-orders/new">Create Work Order</Link>
+              <Link to="/estimate">Create New Estimate</Link>
+            </div>
           </div>
 
           {/* Filters */}

@@ -4,10 +4,10 @@ import Navigation from './Navigation.jsx';
 
 const API_BASE = '/api';
 
-function AddVehicle() {
+function AddVehicle({ customerId, onCreated }) {
   const navigate = useNavigate();
   const [formData, setFormData] = useState({
-    customer_id: '',
+    customer_id: customerId || '',
     year: '',
     make: '',
     model: '',
@@ -35,7 +35,7 @@ function AddVehicle() {
   // Load makes on component mount
   useEffect(() => {
     loadMakes();
-    loadCustomers();
+    if (!customerId) loadCustomers();
   }, []);
 
   // Load models when make changes
@@ -192,11 +192,12 @@ function AddVehicle() {
 
       if (response.ok) {
         const result = await response.json();
+        if (onCreated) return onCreated(result.vehicle_id);
         alert(`Vehicle added successfully! Vehicle ID: ${result.vehicle_id}`);
         navigate('/customer/existing');
       } else {
         const error = await response.json();
-        alert('Error adding vehicle: ' + error.message);
+        alert(error.error || error.message || 'Could not add vehicle.');
       }
     } catch (error) {
       console.error('Error:', error);
@@ -208,7 +209,7 @@ function AddVehicle() {
 
   const handleReset = () => {
     setFormData({
-      customer_id: '',
+      customer_id: customerId || '',
       year: '',
       make: '',
       model: '',
@@ -232,7 +233,7 @@ function AddVehicle() {
       minHeight: '100vh',
       color: '#FFD329'
     }}>
-      <Navigation />
+      {!onCreated && <Navigation />}
       <div className="form-panel" style={{
         padding: '20px'
       }}>
@@ -254,7 +255,7 @@ function AddVehicle() {
         </h2>
         
         <form onSubmit={handleSubmit}>
-          {/* Customer Selection */}
+          {!customerId && <>
           <div style={{ marginBottom: '20px', position: 'relative' }}>
             <label style={{ display: 'block', marginBottom: '5px', fontWeight: 'bold' }}>
               Customer *
@@ -317,6 +318,7 @@ function AddVehicle() {
             )}
           </div>
 
+          </>}
           {/* Vehicle Make/Model/Year */}
           <div className="field-grid" style={{
             display: 'grid',
@@ -624,7 +626,7 @@ function AddVehicle() {
                 transition: 'background 0.2s'
               }}
             >
-              {isSubmitting ? 'Adding Vehicle...' : 'Add Vehicle'}
+              {isSubmitting ? 'Adding Vehicle...' : onCreated ? 'Save and start work order' : 'Add Vehicle'}
             </button>
 
             <button
